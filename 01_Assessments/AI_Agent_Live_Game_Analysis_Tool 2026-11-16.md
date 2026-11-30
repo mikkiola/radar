@@ -1,5 +1,5 @@
 ---
-status: CANDIDATE
+status: VALIDATED_SHIFT
 maturity_score: 2
 novelty_score: 4
 state_value: Prototype
@@ -19,6 +19,8 @@ license_baseline_origin: initial
 verdict_history:
 - date: '2026-11-16'
   verdict: CANDIDATE
+- date: '2026-11-30'
+  verdict: VALIDATED_SHIFT
 ---
 # AI Agent Live Game Analysis Tool
 
@@ -62,6 +64,7 @@ ReAgentLive is a novel architectural addition (trial writes with automatic resto
 <!-- Свободная рефлексия: контекст, ощущение, аналогии. Читается Claude при следующей переоценке. -->
 
 ## История оценок
+- 2026-11-30 - VALIDATED_SHIFT: карантин пройден (14+ дней), репозиторий активен - promote_candidates
 - 2026-11-16 - CANDIDATE: первая оценка
 
 ## Связи
