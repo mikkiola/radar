@@ -3,10 +3,9 @@
 set -euo pipefail
 
 # Capture the original stdin once, before anything else reads it. Git hands the
-# ref updates to pre-push on stdin; a stream can be consumed once, and the pin
-# check, the lock guard and the DocOps checker below need them (ADR-0026, ADR-0031). A push that
-# updates nothing sends zero bytes. If the capture cannot be made, the push is
-# blocked (set -e).
+# ref updates to pre-push on stdin; a stream can be consumed once, and every step
+# below needs them (ADR-0026, ADR-0031). A push that updates nothing sends zero
+# bytes. If the capture cannot be made, the push is blocked (set -e).
 PUSH_CAPTURE="$(mktemp "${TMPDIR:-/tmp}/radar-pre-push.XXXXXX")"
 trap 'rm -f "$PUSH_CAPTURE"' EXIT
 cat > "$PUSH_CAPTURE"
@@ -142,6 +141,68 @@ elif ! DOCOPS_CHECKER="$(resolve_docops_checker)"; then
   exit 1
 elif ! python3 "$DOCOPS_CHECKER" check --repo "$REPO_ROOT" --push-stdin < "$PUSH_CAPTURE"; then
   echo "[pre-push] docops check failed; push blocked."
+  exit 1
+fi
+
+# Evidence gate (ToolTempest ADR-0024, universal rule RV-12). A pushed tip needs a
+# record, written by `python3 scripts/evidence.py run`, that every command of its
+# .evidence-checks passed on exactly its tree. Only a PASS verdict with exit 0 lets
+# a ref through. REFUSE, ERROR and INERT block the push; INERT is the answer of the
+# tool for a list that is missing or holds no command, and the tool exits 0 there.
+# The gate runs once per ref, so that a passing ref cannot hide an INERT one.
+# --push-stdin does not check a tag destination, so the commit of a tag is checked
+# with --commit. A ref deletion has no tree. A ref whose whole history never held
+# .tooltempest.lock or .evidence-checks is data only (the vault branch): N/A. The
+# tool is looked up in this worktree only, with no fallback to another worktree or
+# clone, as the pin check is. Records are local to this clone and its linked
+# worktrees. This step runs no check and makes no network call.
+EVIDENCE_TOOL="$REPO_ROOT/scripts/evidence.py"
+evidence_failed=0
+if [ ! -s "$PUSH_CAPTURE" ]; then
+  echo "[evidence] pre-push: no ref updates (zero bytes on stdin); N/A."
+fi
+while read -r ev_local_ref ev_local_sha ev_remote_ref ev_remote_sha; do
+  case "$ev_local_sha" in
+    *[!0]*) ;;
+    *)
+      echo "[evidence] pre-push: $ev_remote_ref is a ref deletion; nothing to check."
+      continue ;;
+  esac
+  history_rc=0
+  ev_history="$(git log -1 --format=%H --full-history "$ev_local_sha" -- .tooltempest.lock .evidence-checks < /dev/null)" || history_rc=$?
+  if [ "$history_rc" -eq 0 ] && [ -z "$ev_history" ]; then
+    echo "[evidence] pre-push: N/A: $ev_remote_ref has no .tooltempest.lock and no .evidence-checks anywhere in its history (data only)."
+    continue
+  fi
+  if [ ! -f "$EVIDENCE_TOOL" ]; then
+    echo "[pre-push] scripts/evidence.py not found in this worktree; cannot check $ev_remote_ref; push blocked."
+    echo "[pre-push] Materialize the ToolTempest core component. From a ToolTempest checkout that contains the commit pinned in .tooltempest.lock, run:"
+    echo "[pre-push]   python3 <tooltempest-checkout>/scripts/tooling.py materialize --root '$REPO_ROOT' --source <tooltempest-checkout> --apply"
+    evidence_failed=1
+    continue
+  fi
+  ev_rc=0
+  case "$ev_remote_ref" in
+    refs/tags/*)
+      ev_pass="GATE PASS "
+      ev_output="$(python3 "$EVIDENCE_TOOL" gate --repo "$REPO_ROOT" --commit "$ev_local_sha" < /dev/null)" || ev_rc=$? ;;
+    *)
+      ev_pass="PUSH PASS "
+      ev_output="$(printf '%s %s %s %s\n' "$ev_local_ref" "$ev_local_sha" "$ev_remote_ref" "$ev_remote_sha" | python3 "$EVIDENCE_TOOL" gate --repo "$REPO_ROOT" --push-stdin)" || ev_rc=$? ;;
+  esac
+  printf '%s\n' "$ev_output"
+  case $'\n'"$ev_output" in
+    *$'\n'"$ev_pass"*) ev_passed=yes ;;
+    *) ev_passed=no ;;
+  esac
+  if [ "$ev_rc" -ne 0 ] || [ "$ev_passed" != yes ]; then
+    echo "[evidence] pre-push: $ev_remote_ref: no PASS for $ev_local_sha (exit $ev_rc)."
+    evidence_failed=1
+  fi
+done < "$PUSH_CAPTURE"
+if [ "$evidence_failed" -ne 0 ]; then
+  echo "[pre-push] evidence gate failed; push blocked."
+  echo "[pre-push] In a clean worktree at the commit to push, run: python3 scripts/evidence.py run, then push again. A missing or empty .evidence-checks is refused."
   exit 1
 fi
 

@@ -1,0 +1,6 @@
+# Mandatory checks of this repository (ToolTempest ADR-0024, universal rule RV-12).
+# `python3 scripts/evidence.py run` runs each line and records the result. The
+# pre-push hook refuses a push of code without a passing record for the pushed
+# tree, and refuses a list that is missing or holds no command.
+# The test job of .github/workflows/test.yml runs this command.
+python3 -m pytest tests/ -q

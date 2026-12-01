@@ -1,7 +1,8 @@
 """Real Git hook-dispatch tests for the .tooltempest.lock integrity guard (ADR-0025)
 for the DocOps checker the same hooks run (ADR-0026) and for the ToolTempest pin
-check that is their first step (ADR-0031), and for the secret scan that is the
-last step of pre-push (ADR-0032).
+check that is their first step (ADR-0031), for the evidence gate of pre-push
+(ToolTempest ADR-0024) and for the secret scan that is the last step of pre-push
+(ADR-0032).
 
 Every test builds disposable repositories under tmp_path: a fixture "upstream"
 (the source of the vendored file), a bare "remote", and a project that carries
@@ -9,11 +10,14 @@ the real checker, hook sources and installer copied from this repository. The
 hooks are installed with the real installer and exercised through Git itself
 (git commit, git push, git hook run); a hook file is called directly only to read
 its own exit code (test_p4).
-The DocOps checker (STUB_DOCOPS), the pin check (STUB_PIN) and the secret scanner
-(STUB_SCANNER, a `betterleaks` on the lab's PATH) are stubs: the real ones are
-untracked or not installed in CI, and these tests pin what the hooks do with their
-arguments, their stdin and their exit codes, not what they decide. Only the tests
-that use the `real_scanner` fixture run the installed Betterleaks, and they skip without it.
+The DocOps checker (STUB_DOCOPS), the pin check (STUB_PIN), the evidence tool
+(STUB_EVIDENCE) and the secret scanner (STUB_SCANNER, a `betterleaks` on the lab's
+PATH) are stubs: the real ones are untracked or not installed in CI, and these
+tests pin what the hooks do with their arguments, their stdin, their exit codes
+and, for the evidence tool, its verdict line, not what they decide. Only the tests
+that use the `real_scanner` fixture run the installed Betterleaks, and only the
+tests that use the `real_evidence` fixture run the materialized evidence tool; both
+groups skip without it.
 
 Nothing here touches this repository's .git/hooks, the real lock, the real
 vendored file, or the network: the lock's `repository` is file:///nonexistent
@@ -48,6 +52,8 @@ EMPTY_INPUT_SHA = hashlib.sha256(b"").hexdigest()
 BAD_SHA = "0" * 64
 DOCOPS_REL = "scripts/docops.py"
 PIN_REL = "scripts/tt_pin_check.py"
+EVIDENCE_REL = "scripts/evidence.py"
+EVIDENCE_LIST = ".evidence-checks"
 # What the "checker not found" block message must tell the user to run and read.
 MATERIALIZE_HINT = ("tooling.py materialize", "--root", "--source", "--apply", "consumer-contract.md")
 # Records its argv and (for --push-stdin) its stdin as one JSON line, then exits with STUB_DOCOPS_EXIT.
@@ -65,6 +71,22 @@ data = sys.stdin.buffer.read().decode() if sys.argv[1:2] == ["push"] else None
 with open(os.environ["STUB_PIN_LOG"], "a", encoding="utf-8") as handle:
     handle.write(json.dumps({"argv": sys.argv[1:], "stdin": data}) + "\\n")
 sys.exit(int(os.environ.get("STUB_PIN_EXIT", "0")))
+"""
+# Records its argv and (for --push-stdin) its stdin as one JSON line, prints STUB_EVIDENCE_OUTPUT
+# (by default the PASS line of the mode it was called in), then exits with STUB_EVIDENCE_EXIT. A ref
+# line that holds STUB_EVIDENCE_REFUSE_REF is refused, whatever the other variables say.
+STUB_EVIDENCE = """\
+import json, os, sys
+data = sys.stdin.read() if "--push-stdin" in sys.argv else None
+with open(os.environ["STUB_EVIDENCE_LOG"], "a", encoding="utf-8") as handle:
+    handle.write(json.dumps({"argv": sys.argv[1:], "stdin": data}) + "\\n")
+refuse = os.environ.get("STUB_EVIDENCE_REFUSE_REF")
+if refuse and refuse in (data or ""):
+    print("PUSH REFUSE refs=1 evaluated=1 skipped=0")
+    sys.exit(1)
+default = "GATE PASS commit=- tree=-" if data is None else "PUSH PASS refs=1 evaluated=1 skipped=0"
+print(os.environ.get("STUB_EVIDENCE_OUTPUT", default))
+sys.exit(int(os.environ.get("STUB_EVIDENCE_EXIT", "0")))
 """
 
 
@@ -126,6 +148,7 @@ class Lab:
             "STUB_DOCOPS_LOG": str(self.base / "docops.log"),
             "STUB_PIN_LOG": str(self.base / "pin.log"),
             "STUB_SCAN_LOG": str(self.base / "scan.log"),
+            "STUB_EVIDENCE_LOG": str(self.base / "evidence.log"),
             "GIT_AUTHOR_NAME": "t",
             "GIT_AUTHOR_EMAIL": "t@t",
             "GIT_COMMITTER_NAME": "t",
@@ -189,6 +212,8 @@ class Lab:
             handle.write(f"/{REL}\n")  # the vendored file stays untracked, as in Radar
             handle.write(f"/{DOCOPS_REL}\n")  # so does the materialized DocOps checker
             handle.write(f"/{PIN_REL}\n")  # and the materialized pin check
+            handle.write(f"/{EVIDENCE_REL}\n")  # and the materialized evidence tool
+            handle.write("/scripts/docops_core/\n")  # with the package it imports
         self.core(self.proj)
         self.git(self.proj, "add", "-A")
         self.git(self.proj, "commit", "-q", "-m", "init")
@@ -208,8 +233,8 @@ class Lab:
         path.write_bytes(data)
 
     def core(self, cwd):
-        """Place the (stub) DocOps checker and pin check where the materializer would."""
-        for rel, body in ((DOCOPS_REL, STUB_DOCOPS), (PIN_REL, STUB_PIN)):
+        """Place the (stub) DocOps checker, pin check and evidence tool where the materializer would."""
+        for rel, body in ((DOCOPS_REL, STUB_DOCOPS), (PIN_REL, STUB_PIN), (EVIDENCE_REL, STUB_EVIDENCE)):
             path = Path(cwd) / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(body, encoding="utf-8")
@@ -228,6 +253,12 @@ class Lab:
 
     def scan_calls(self):
         log = Path(self.env["STUB_SCAN_LOG"])
+        if not log.exists():
+            return []
+        return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+
+    def evidence_calls(self):
+        log = Path(self.env["STUB_EVIDENCE_LOG"])
         if not log.exists():
             return []
         return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
@@ -1041,14 +1072,16 @@ def test_s9_a_missing_scanner_blocks_the_push_and_says_how_to_install_it(active)
     assert lab.remote_heads() == before
 
 
-@pytest.mark.parametrize("failing", ["pin", "lock-guard", "docops"])
-def test_s10_the_scan_runs_after_the_pin_check_the_lock_guard_and_the_docops_checker(active, failing):
+@pytest.mark.parametrize("failing", ["pin", "lock-guard", "docops", "evidence"])
+def test_s10_the_scan_runs_after_every_other_step(active, failing):
     lab, p = active, active.proj
     extra = {}
     if failing == "pin":
         extra["STUB_PIN_EXIT"] = "1"
     elif failing == "docops":
         extra["STUB_DOCOPS_EXIT"] = "1"
+    elif failing == "evidence":
+        extra["STUB_EVIDENCE_EXIT"] = "1"
     else:
         (p / LOCK).write_text(lab.lock_text(sha256=BAD_SHA))
         lab.git(p, "add", LOCK)
@@ -1120,6 +1153,229 @@ def test_s14_real_scanner_blocks_a_synthetic_secret_and_names_only_its_location(
     assert f"{SCAN_REL}:1" in out and "push blocked" in out
     assert token not in out and token[4:] not in out
     assert lab.remote_heads() == before
+
+
+# --- 7.3d the evidence gate in pre-push (ToolTempest ADR-0024, RV-12) ----------
+
+# A check that fails exactly when README.md of the work tree says "broken".
+CHECK_LINE = """python3 -c "import sys; sys.exit('broken' in open('README.md').read())"\n"""
+EVIDENCE_BLOCK = "evidence gate failed; push blocked"
+
+
+def evidence_blocked(lab, cwd, *refs, extra=None):
+    """Push, expect the evidence step to block it, and expect the remote to be unchanged."""
+    before = lab.git(lab.proj, "ls-remote", "origin").stdout
+    result = blocked(lab.run(["git", "push", "origin", *(refs or ("main",))], cwd, extra=extra))
+    assert EVIDENCE_BLOCK in text(result), text(result)
+    assert lab.git(lab.proj, "ls-remote", "origin").stdout == before
+    return result
+
+
+def test_e1_a_code_ref_reaches_the_gate_on_stdin_and_a_pass_lets_it_through(active):
+    lab, p = active, active.proj
+    old = lab.git(p, "rev-parse", "origin/main").stdout.strip()
+    new = commit_work(lab, p)
+    ok(lab.push(p, "main"))
+    (call,) = lab.evidence_calls()
+    assert call["argv"][:2] == ["gate", "--repo"] and Path(call["argv"][2]).resolve() == p.resolve()
+    assert call["argv"][3:] == ["--push-stdin"]
+    assert call["stdin"] == f"refs/heads/main {new} refs/heads/main {old}\n"
+
+
+def test_e2_every_ref_is_checked_and_one_refused_ref_blocks_the_whole_push(active):
+    lab, p = active, active.proj
+    lab.git(p, "branch", "second")
+    commit_work(lab, p)
+    # git sends the refs in its own order: refusing each one in turn covers "the later ref passes"
+    for refused in ("refs/heads/main", "refs/heads/second"):
+        (lab.base / "evidence.log").unlink(missing_ok=True)
+        result = evidence_blocked(lab, p, "main", "second", extra={"STUB_EVIDENCE_REFUSE_REF": refused})
+        assert f"{refused}: no PASS" in text(result)
+        assert sorted(c["stdin"].split()[0] for c in lab.evidence_calls()) == ["refs/heads/main", "refs/heads/second"]
+
+
+@pytest.mark.parametrize("code,output", [
+    ("1", "PUSH REFUSE refs=1 evaluated=1 skipped=0"),
+    ("2", "PUSH ERROR refs=1 evaluated=1 skipped=0"),
+    ("0", "PUSH INERT refs=1 evaluated=1 skipped=0"),
+    ("0", "GATE PASS commit=a tree=b\nPUSH INERT refs=1 evaluated=1 skipped=0"),
+    ("0", ""),
+    ("0", "NOTE PUSH PASS refs=1"),
+    ("1", "PUSH PASS refs=1 evaluated=1 skipped=0"),
+])
+def test_e3_only_a_pass_verdict_with_exit_zero_lets_a_ref_through(active, code, output):
+    lab, p = active, active.proj
+    commit_work(lab, p)
+    result = evidence_blocked(lab, p, extra={"STUB_EVIDENCE_EXIT": code, "STUB_EVIDENCE_OUTPUT": output})
+    assert f"exit {code}" in text(result)
+    assert output in text(result)  # the verdict of the tool is shown, not swallowed
+    assert "evidence.py run" in text(result)
+
+
+def test_e4_a_missing_tool_blocks_a_code_ref(active):
+    lab, p = active, active.proj
+    commit_work(lab, p)
+    (p / EVIDENCE_REL).unlink()
+    result = evidence_blocked(lab, p)
+    assert "scripts/evidence.py not found" in text(result)
+    for needle in MATERIALIZE_HINT[:4]:
+        assert needle in text(result)
+
+
+def test_e5_a_data_only_branch_is_not_applicable_and_needs_no_tool(active):
+    lab, p = active, active.proj
+    lab.make_orphan(p, "vault", {"d.md": "1\n"})
+    vwt = lab.base / "vwt"
+    lab.git(p, "worktree", "add", "-q", str(vwt), "vault")
+    assert not (vwt / "scripts").exists()
+    result = ok(lab.run(["git", "push", "origin", "vault"], vwt, extra={"STUB_EVIDENCE_EXIT": "1"}))
+    assert "[evidence] pre-push: N/A" in text(result)
+    assert lab.evidence_calls() == []
+
+
+def test_e6_a_ref_whose_history_held_the_list_but_never_the_lock_is_code(active):
+    lab, p = active, active.proj
+    first = lab.make_orphan(p, "listed", {EVIDENCE_LIST: "true\n", "d.md": "1\n"})
+    bare = lab.make_orphan(p, "bare", {"d.md": "1\n"})
+    tree = lab.git(p, "rev-parse", f"{bare}^{{tree}}").stdout.strip()
+    tip = lab.git(p, "commit-tree", tree, "-p", first, "-m", "drop the list").stdout.strip()
+    lab.git(p, "branch", "-f", "listed", tip)
+    evidence_blocked(lab, p, "listed", extra={"STUB_EVIDENCE_EXIT": "1"})
+    (call,) = lab.evidence_calls()
+    assert call["stdin"].startswith(f"refs/heads/listed {tip} ")
+
+
+def test_e7_a_tag_is_checked_by_its_commit(active):
+    lab, p = active, active.proj
+    commit_work(lab, p)
+    lab.git(p, "tag", "-a", "v1", "-m", "v1")
+    tag_oid = lab.git(p, "rev-parse", "v1").stdout.strip()
+    evidence_blocked(lab, p, "v1", extra={"STUB_EVIDENCE_OUTPUT": "GATE INERT commit=a tree=b"})
+    ok(lab.push(p, "v1"))
+    for call in lab.evidence_calls():
+        assert call["argv"][3:] == ["--commit", tag_oid] and call["stdin"] is None
+
+
+def test_e8_a_deletion_and_a_push_that_updates_nothing_do_not_call_the_gate(active):
+    lab, p = active, active.proj
+    lab.git(p, "branch", "short-lived")
+    ok(lab.push(p, "short-lived"))
+    (lab.base / "evidence.log").unlink(missing_ok=True)
+    result = ok(lab.run(["git", "push", "origin", ":refs/heads/short-lived"], p, extra={"STUB_EVIDENCE_EXIT": "1"}))
+    assert "[evidence] pre-push: refs/heads/short-lived is a ref deletion" in text(result)
+    (p / EVIDENCE_REL).unlink()  # nothing to check also means no tool is needed
+    result = ok(lab.push(p, "main"))
+    assert "[evidence] pre-push: no ref updates" in text(result)
+    assert lab.evidence_calls() == []
+
+
+def test_e9_a_failing_docops_check_blocks_before_the_gate_runs(active):
+    lab, p = active, active.proj
+    commit_work(lab, p)
+    blocked(lab.run(["git", "push", "origin", "main"], p, extra={"STUB_DOCOPS_EXIT": "1"}))
+    assert lab.evidence_calls() == []
+
+
+# The same step with the materialized tool: what it decides on real records.
+
+@pytest.fixture
+def real_evidence(active):
+    """The lab with this repository's materialized evidence tool instead of the stub."""
+    tool = REPO / EVIDENCE_REL
+    package = REPO / "scripts" / "docops_core"
+    if not tool.is_file() or not package.is_dir():
+        pytest.skip("ToolTempest core is not materialized (it is untracked; CI has none)")
+    shutil.copy2(tool, active.proj / EVIDENCE_REL)
+    shutil.copytree(package, active.proj / "scripts" / "docops_core", ignore=shutil.ignore_patterns("__pycache__"))
+    return active
+
+
+def commit_list(lab, cwd, body=CHECK_LINE):
+    (Path(cwd) / EVIDENCE_LIST).write_text(body)
+    lab.git(cwd, "add", EVIDENCE_LIST)
+    ok(lab.commit_cmd(cwd, "list"))
+
+
+def record(lab, cwd):
+    return lab.run(["python3", EVIDENCE_REL, "run"], cwd)
+
+
+def test_v1_a_push_needs_a_passing_record_of_exactly_the_pushed_tree(real_evidence):
+    lab, p = real_evidence, real_evidence.proj
+    commit_list(lab, p)
+    assert "GREEN_NOW=no RED_BEFORE=no runs=0" in text(evidence_blocked(lab, p))
+    ok(record(lab, p))
+    assert "GREEN_NOW=yes" in text(ok(lab.push(p, "main")))
+    commit_work(lab, p, "one more change\n")
+    assert "GREEN_NOW=no RED_BEFORE=no runs=0" in text(evidence_blocked(lab, p))
+
+
+def test_v2_a_failing_check_refuses_the_push_and_the_fix_shows_the_red_record(real_evidence):
+    lab, p = real_evidence, real_evidence.proj
+    commit_list(lab, p)
+    commit_work(lab, p, "broken\n")
+    assert "exit=1 fit=yes" in text(blocked(record(lab, p)))
+    assert "GREEN_NOW=no RED_BEFORE=no runs=1 red=1" in text(evidence_blocked(lab, p))
+    commit_work(lab, p, "fixed\n")
+    ok(record(lab, p))
+    assert "GREEN_NOW=yes RED_BEFORE=yes" in text(ok(lab.push(p, "main")))
+
+
+@pytest.mark.parametrize("change,needle", [
+    ("removed", "LIST_REMOVED"),
+    ("emptied", ".evidence-checks holds no command"),
+])
+def test_v3_a_removed_or_emptied_list_is_refused(real_evidence, change, needle):
+    lab, p = real_evidence, real_evidence.proj
+    commit_list(lab, p)
+    ok(record(lab, p))
+    ok(lab.push(p, "main"))
+    if change == "removed":
+        lab.git(p, "rm", "-q", EVIDENCE_LIST)
+        ok(lab.commit_cmd(p, "drop the list"))
+    else:
+        commit_list(lab, p, "# every check removed\n")
+    assert "RUN INERT" in text(ok(record(lab, p)))  # the tool alone exits 0 here
+    assert needle in text(evidence_blocked(lab, p))
+
+
+@pytest.mark.parametrize("body", [None, "", "# no command\n\n"])
+def test_v4_a_code_ref_that_never_had_a_command_is_refused(real_evidence, body):
+    lab, p = real_evidence, real_evidence.proj
+    if body is None:
+        commit_work(lab, p)
+    else:
+        commit_list(lab, p, body)
+    ok(record(lab, p))
+    assert "PUSH INERT" in text(evidence_blocked(lab, p))
+
+
+def test_v5_a_tag_needs_the_record_of_its_commit(real_evidence):
+    lab, p = real_evidence, real_evidence.proj
+    commit_list(lab, p)
+    ok(record(lab, p))
+    lab.git(p, "tag", "-a", "v1", "-m", "v1")
+    assert "GATE PASS" in text(ok(lab.push(p, "v1")))
+    commit_work(lab, p)
+    lab.git(p, "tag", "v2")
+    assert "GATE REFUSE" in text(evidence_blocked(lab, p, "v2"))
+
+
+def test_v6_a_linked_worktree_records_and_pushes_its_own_tree(real_evidence):
+    lab, p = real_evidence, real_evidence.proj
+    commit_list(lab, p)
+    ok(record(lab, p))
+    ok(lab.push(p, "main"))
+    wt = lab.base / "wt"
+    lab.git(p, "worktree", "add", "-q", "-b", "wtb", str(wt))
+    lab.core(wt)
+    lab.materialize(wt)
+    shutil.copy2(p / EVIDENCE_REL, wt / EVIDENCE_REL)
+    shutil.copytree(p / "scripts" / "docops_core", wt / "scripts" / "docops_core")
+    commit_work(lab, wt, "in the worktree\n")
+    assert "runs=0" in text(evidence_blocked(lab, wt, "wtb"))
+    ok(record(lab, wt))
+    assert "LIST=same" in text(ok(lab.push(wt, "wtb")))
 
 
 # --- 7.4 the documented recovery blocks (extracted from the ADR) ---------------

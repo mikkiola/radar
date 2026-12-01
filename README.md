@@ -24,11 +24,13 @@ radar/
 ├── scripts/                    verify.py, generate_adr_index.py,
 │                                 check_tooltempest_lock.py, install-hooks.sh, hooks/
 │                                 (git hooks, in this order: pin check, lock guard,
-│                                 DocOps checker);
-│                                 docops.py, tooling.py and the rest of ToolTempest's
-│                                 core are materialized here, untracked
+│                                 DocOps checker; pre-push then runs the evidence
+│                                 gate and the secret scan);
+│                                 docops.py, evidence.py, tooling.py and the rest of
+│                                 ToolTempest's core are materialized here, untracked
 ├── schemas/, docs/tooltempest/ materialized ToolTempest core files, untracked
 ├── .github/workflows/          CI/CD pipeline (see CI/CD below)
+├── .evidence-checks            commands that need a passing record before a push
 ├── .tooltempest.lock           pinned ToolTempest commit
 ├── SPEC.md                     active /spec target (idle unless a session is in progress)
 ├── mkdocs.yml                  Pages build config
@@ -41,6 +43,12 @@ radar/
 
 The `vault` branch (data, separate git history) has its own structure
 — see Vault structure below.
+
+Before a push of code from a clone with the installed hooks, run
+`python3 scripts/evidence.py run` in a clean work tree at the commit to push.
+The `pre-push` hook refuses the push without a passing record for that tree
+(shown by `python3 -m pytest tests/test_lock_guard_hooks.py -k "test_e or test_v"`
+in a clone that holds the materialized core).
 
 ---
 
