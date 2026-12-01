@@ -13,6 +13,7 @@ radar/
 /scripts/check_mutable_reads.py
 /scripts/docops.py
 /scripts/docops_core/
+/scripts/evidence.py
 /scripts/tooling.py
 /scripts/tooling_core/
 /scripts/tt_pin_check.py
