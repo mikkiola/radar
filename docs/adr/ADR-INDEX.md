@@ -36,4 +36,5 @@ re-run after adding or editing an ADR in this session.
 | [ADR-0030](0030-retire-the-doc-sync-contour.md) | Retire the doc_sync Contour in Radar | Accepted | ADR-0026 | null |
 | [ADR-0031](0031-run-the-tooltempest-pin-check-in-the-hooks.md) | Run the ToolTempest Pin Check as the First Step of Radar's Hooks | Accepted | ADR-0026 | null |
 | [ADR-0032](0032-scan-pushed-commits-for-secrets-in-pre-push.md) | Scan the Commits of a Push for Secrets in Radar's pre-push Hook | Accepted | null | null |
+| [ADR-0033](0033-let-a-code-push-through-only-on-an-evidence-pass.md) | Let a Code Push Through Only on an Evidence PASS | Accepted | null | null |
 
