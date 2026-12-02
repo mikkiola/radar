@@ -1,5 +1,5 @@
 ---
-status: VALIDATED_SHIFT
+status: ARCHIVED_DEAD
 maturity_score: 2
 novelty_score: 4
 state_value: Growing
@@ -28,6 +28,8 @@ verdict_history:
   verdict: VALIDATED_SHIFT
 - date: '2026-11-13'
   verdict: VALIDATED_SHIFT
+- date: '2026-12-02'
+  verdict: ARCHIVED_DEAD
 ---
 # Peer-to-peer agent rooms with signed work
 
@@ -71,6 +73,7 @@ Valhalla proposes a novel architectural layer (signed peer-to-peer protocol for 
 <!-- Свободная рефлексия: контекст, ощущение, аналогии. Читается Claude при следующей переоценке. -->
 
 ## История оценок
+- 2026-12-02 - ARCHIVED_DEAD: репозиторий архивирован (recheck_lifecycle)
 - 2026-11-13 - СДВИГ (подтверждается): За 43 дня экосистема агентов ускорилась на фоне запуска Claude API agents и расширения MCP-стандарта. Valhalla остаётся одним из немногих проектов, атакующих проблему криптографического доверия в P2P-сценариях, что повышает релевантность гипотезы. Однако ключевой вопрос остаётся неразрешённым — вышла ли в публичную сеть хотя бы альфа-версия за эти 43 дня, или проект всё ещё в "In development"? Если сеть не запущена, гипотеза движется к опровержению по сроку.
 - 2026-10-15 - VALIDATED_SHIFT: карантин пройден (14+ дней), репозиторий активен - promote_candidates
 - 2026-10-01 - CANDIDATE: первая оценка

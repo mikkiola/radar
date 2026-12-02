@@ -19,6 +19,8 @@ evidence_log:
   event_type: state_transition
   state_value: invalid
   state_confidence: high
+- date: '2026-12-02'
+  event_type: ci_restored
 root_commit_sha: 528500bf8691982d36d583dc7daf5f68e765cd32
 license_spdx_id: MIT
 license_baseline_origin: initial
