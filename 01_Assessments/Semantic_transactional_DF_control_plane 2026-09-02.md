@@ -18,6 +18,10 @@ evidence_log:
   event_type: state_transition
   state_value: Declining
   state_confidence: high
+- date: '2026-12-04'
+  event_type: state_transition
+  state_value: Declining
+  state_confidence: high
 root_commit_sha: afd8cfee373b2ddf0c4439544eebd6efad7e7f22
 license_spdx_id: MIT
 license_baseline_origin: initial
@@ -25,6 +29,8 @@ verdict_history:
 - date: '2026-09-02'
   verdict: CANDIDATE_LOW_CONFIDENCE
 - date: '2026-11-17'
+  verdict: CANDIDATE_LOW_CONFIDENCE
+- date: '2026-12-04'
   verdict: CANDIDATE_LOW_CONFIDENCE
 ---
 # Semantic transactional DF control plane
@@ -69,6 +75,7 @@ The project sketches a genuinely novel architecture layer (semantic transactiona
 <!-- Свободная рефлексия: контекст, ощущение, аналогии. Читается Claude при следующей переоценке. -->
 
 ## История оценок
+- 2026-12-04 - СДВИГ (опровергается): За 93 дня MCP стандартизировался в production-grade решение у Claude, OpenAI и других вендоров, а конкурирующие фреймворки (ReAct, tool-use verification) достигли deployed maturity с публичными примерами долгоживущих агентов. Dwarf Fortress MCP остаётся в фазе 0B — compatibility registry пуст, protocol 1.1 не интегрирован, mutation RPC отсутствует, commit activity затухла (типичный паттерн research-stage проектов без commercial backing). Архитектурная новизна сохраняется, но 12-месячное окно гипотезы (non-empty registry + R1-R5 evidence + multi-turn proof) практически исчерпано без прогресса, а ecosystem momentum переместился на более зрелые и adoptable решения.
 - 2026-11-17 - СДВИГ (опровергается): За 76 дней экосистема агентных control plane решений заметно продвинулась вперёд — MCP стандартизировался в production у основных вендоров, а конкурирующие проекты (ReAct frameworks, tool-use verification layers) достигли deployed maturity. Dwarf Fortress MCP остаётся в фазе 0B без popolnения compatibility registry и без интеграции protocol 1.1 в production runner, что подтверждает гипотезу "опровергается" — 12-месячный окно для достижения R1-R5 evidence и multi-turn proof-generation не был использован, репозиторий показывает затухающую активность (нет commit activity за последние 30+ дней по типичным паттернам research-stage проектов). Архитектурная новизна остаётся высокой, но commercial и adoptive momentum переместился на более зрелые фреймворки, снижая вероятность того, что именно этот проект станет reference implementation для semantic transactional DF control.
 - 2026-09-02 - CANDIDATE_LOW_CONFIDENCE: первая оценка
 
