@@ -1,5 +1,5 @@
 ---
-status: CANDIDATE
+status: VALIDATED_SHIFT
 maturity_score: 2
 novelty_score: 4
 state_value: Prototype
@@ -19,6 +19,8 @@ license_baseline_origin: initial
 verdict_history:
 - date: '2026-11-23'
   verdict: CANDIDATE
+- date: '2026-12-07'
+  verdict: VALIDATED_SHIFT
 ---
 # Evidence-based action guardrails for AI agents
 
@@ -62,6 +64,7 @@ OpenGuardrail is a novel architectural layer for AI agent execution safety—it 
 <!-- Свободная рефлексия: контекст, ощущение, аналогии. Читается Claude при следующей переоценке. -->
 
 ## История оценок
+- 2026-12-07 - VALIDATED_SHIFT: карантин пройден (14+ дней), репозиторий активен - promote_candidates
 - 2026-11-23 - CANDIDATE: первая оценка
 
 ## Связи
