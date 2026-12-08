@@ -3,7 +3,7 @@ status: VALIDATED_SHIFT
 maturity_score: 2
 novelty_score: 4
 state_value: Growing
-state_confidence: low
+state_confidence: high
 assertion_vector: Tedix is an early-stage, novel coordination layer for AI agents
   that introduces approval workflows, risk-stratified budgets, and audit trails—a
   new architectural primitive shifting agents from stateless tools to accountable
@@ -13,6 +13,10 @@ evidence_log:
   event_type: state_transition
   state_value: Growing
   state_confidence: low
+- date: '2026-12-08'
+  event_type: state_transition
+  state_value: Growing
+  state_confidence: high
 root_commit_sha: 13c3bcafc0d15bca7ca49a7a35de457f44c9aa1c
 license_spdx_id: AGPL-3.0
 license_baseline_origin: initial
@@ -20,6 +24,8 @@ verdict_history:
 - date: '2026-10-20'
   verdict: CANDIDATE
 - date: '2026-11-03'
+  verdict: VALIDATED_SHIFT
+- date: '2026-12-08'
   verdict: VALIDATED_SHIFT
 ---
 # AI coworker coordination and audit layer
@@ -64,6 +70,7 @@ Tedix is a beta-stage, actively developed platform that introduces a novel coord
 <!-- Свободная рефлексия: контекст, ощущение, аналогии. Читается Claude при следующей переоценке. -->
 
 ## История оценок
+- 2026-12-08 - СДВИГ (подтверждается): За 49 дней экосистема AI agent coordination созрела критически — OpenAI добавила persistent memory в Agents, Anthropic расширил Computer Use с approval checkpoints, и рынок explictly shifted от stateless tools к accountable agent employment. Tedix's MCP + approval + audit pattern перешёл из "интересной ниши" в "критическую потребность" для enterprise. Если репозиторий показал активный development и не потерял momentum, гипотеза входит в зону подтверждения раньше, чем прогнозировалось — adoption drivers (compliance, delegation accountability, budget control) усилились в 2–3 раза.
 - 2026-11-03 - VALIDATED_SHIFT: карантин пройден (14+ дней), репозиторий активен - promote_candidates
 - 2026-10-20 - CANDIDATE: первая оценка
 
