@@ -12,12 +12,15 @@ If `docs/tooltempest/universal-rules.md` is missing: stop and run, from the
 repository root:
 
 ```bash
-( set -eu; D=$(mktemp -d "${TMPDIR:-/tmp}/tooltempest.XXXXXX"); trap 'rm -rf "$D"' EXIT; R=$(python3 -c 'import json; print(json.load(open(".tooltempest.lock"))["repository"])'); C=$(python3 -c 'import json; print(json.load(open(".tooltempest.lock"))["commit"])'); git clone -q --no-checkout "$R" "$D"; git -C "$D" checkout -q --detach "$C"; python3 "$D/scripts/tooling.py" materialize --root . --source "$D" --apply )
+./bootstrap.sh
 ```
 
-The command reads `repository` and `commit` from `.tooltempest.lock`, uses a new
-temporary clean checkout that it removes on exit, and does not touch any other
-ToolTempest clone.
+The script reads `.tooltempest.lock`, installs the pinned ToolTempest files from
+a temporary clean clone that it removes on exit (or from a local ToolTempest
+checkout at the pinned commit, given as its argument), fetches the pinned commit
+into the cache `~/.cache/tooltempest/repo` when it is absent, runs
+`scripts/tooling.py verify`, and installs the Git hooks. It exits non-zero at the
+first failing step. Run it again after every repin.
 Project rules are in
 [CONSTITUTION](docs/CONSTITUTION.md); [SPEC](SPEC.md) holds the bounded
 implementation requirements. This file routes to these sources. The working
