@@ -1,5 +1,5 @@
 ---
-status: CANDIDATE
+status: VALIDATED_SHIFT
 maturity_score: 2
 novelty_score: 4
 state_value: Prototype
@@ -20,6 +20,8 @@ license_baseline_origin: initial
 verdict_history:
 - date: '2026-12-02'
   verdict: CANDIDATE
+- date: '2026-12-16'
+  verdict: VALIDATED_SHIFT
 ---
 # AI-Driven Kanban Factory System
 
@@ -63,6 +65,7 @@ Andon presents a genuinely novel architectural pattern for AI-agent coordination
 <!-- Свободная рефлексия: контекст, ощущение, аналогии. Читается Claude при следующей переоценке. -->
 
 ## История оценок
+- 2026-12-16 - VALIDATED_SHIFT: карантин пройден (14+ дней), репозиторий активен - promote_candidates
 - 2026-12-02 - CANDIDATE: первая оценка
 
 ## Связи
