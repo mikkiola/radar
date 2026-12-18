@@ -1,5 +1,5 @@
 ---
-status: CANDIDATE
+status: VALIDATED_SHIFT
 maturity_score: 2
 novelty_score: 4
 state_value: Prototype
@@ -19,6 +19,8 @@ license_baseline_origin: initial
 verdict_history:
 - date: '2026-12-04'
   verdict: CANDIDATE
+- date: '2026-12-18'
+  verdict: VALIDATED_SHIFT
 ---
 # Endless problem-solving benchmark ecosystem
 
@@ -62,6 +64,7 @@ HEE introduces a novel meta-benchmark protocol combining competitive problem-pro
 <!-- Свободная рефлексия: контекст, ощущение, аналогии. Читается Claude при следующей переоценке. -->
 
 ## История оценок
+- 2026-12-18 - VALIDATED_SHIFT: карантин пройден (14+ дней), репозиторий активен - promote_candidates
 - 2026-12-04 - CANDIDATE: первая оценка
 
 ## Связи
