@@ -9,11 +9,15 @@ radar/
 /.tooltempest.receipt.json
 /docs/tooltempest/
 /schemas/
+/scripts/check-adr-citation.sh
+/scripts/codecheck.py
+/scripts/codecheck_launch.py
 /scripts/check_manifest.py
 /scripts/check_mutable_reads.py
 /scripts/docops.py
 /scripts/docops_core/
 /scripts/evidence.py
+/scripts/test_adr_citation_check.py
 /scripts/tooling.py
 /scripts/tooling_core/
 /scripts/tt_pin_check.py
