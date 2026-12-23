@@ -686,9 +686,13 @@ Found: 2026-12-23, pre-commit review of the commit that wires the ADR citation c
 statement is false: `grep -n -F 'check-adr-citation.sh' scripts/hooks/pre-push` lists the step
 (ADR-0034). An agent MUST NOT edit a Constitution without an explicit Owner question (universal
 rule WR-13, "How a rule changes"), so the sentence stays until the Owner decides.
-- [ ] Owner decides how section 14 changes (for example: point to the `pre-push` step, or delete
+- [x] Owner decides how section 14 changes (for example: point to the `pre-push` step, or delete
       the sentence). The change is a Constitution amendment: an Accepted ADR and the edit to
       `docs/CONSTITUTION.md` in the same change.
+**Update 2026-12-23.** The Owner told the session to correct section 14 ("правь §14"). Section 14 now says that
+`scripts/hooks/pre-push` runs the ADR citation check that enforces DR-11 (`grep -n 'enforces DR-11' docs/CONSTITUTION.md` shows the sentence). The edit states a fact that the Accepted
+ADR-0034 already decides and sets no new rule, so no new ADR accompanies it. The entry stays open until the Owner
+closes it (WR-5).
 **Source.** Pre-commit review of the wiring commit, 2026-12-23. No external AI contributed.
 
 #### [B-035] P3 — install-hooks.sh says "previous hooks were restored" when nothing was restored

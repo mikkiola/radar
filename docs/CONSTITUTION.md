@@ -144,7 +144,7 @@ Universal rules SP-1 to SP-5. In addition:
 
 Universal rules DR-1 to DR-13. `scripts/generate_adr_index.py` generates
 `docs/adr/ADR-INDEX.md`; `scripts/hooks/pre-commit` blocks a commit with a
-stale index. No check enforces DR-11 here. Consult `docs/adr/` before you change an accepted decision.
+stale index. `scripts/hooks/pre-push` runs the ADR citation check that enforces DR-11 on a push. Consult `docs/adr/` before you change an accepted decision.
 
 ## 15. Claude Code task discipline
 
