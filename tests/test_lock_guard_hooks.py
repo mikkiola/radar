@@ -1,7 +1,8 @@
 """Real Git hook-dispatch tests for the .tooltempest.lock integrity guard (ADR-0025)
 for the DocOps checker the same hooks run (ADR-0026) and for the ToolTempest pin
 check that is their first step (ADR-0031), for the evidence gate of pre-push
-(ToolTempest ADR-0024) and for the secret scan that is the last step of pre-push
+(ToolTempest ADR-0024), for the ADR citation check that runs before the evidence
+gate (ADR-0034) and for the secret scan that is the last step of pre-push
 (ADR-0032).
 
 Every test builds disposable repositories under tmp_path: a fixture "upstream"
@@ -11,7 +12,7 @@ hooks are installed with the real installer and exercised through Git itself
 (git commit, git push, git hook run); a hook file is called directly only to read
 its own exit code (test_p4).
 The DocOps checker (STUB_DOCOPS), the pin check (STUB_PIN), the evidence tool
-(STUB_EVIDENCE) and the secret scanner (STUB_SCANNER, a `betterleaks` on the lab's
+(STUB_EVIDENCE), the ADR citation check (STUB_ADR) and the secret scanner (STUB_SCANNER, a `betterleaks` on the lab's
 PATH) are stubs: the real ones are untracked or not installed in CI, and these
 tests pin what the hooks do with their arguments, their stdin, their exit codes
 and, for the evidence tool, its verdict line, not what they decide. Only the tests
@@ -53,6 +54,7 @@ BAD_SHA = "0" * 64
 DOCOPS_REL = "scripts/docops.py"
 PIN_REL = "scripts/tt_pin_check.py"
 EVIDENCE_REL = "scripts/evidence.py"
+ADR_REL = "scripts/check-adr-citation.sh"
 EVIDENCE_LIST = ".evidence-checks"
 # What the "checker not found" block message must tell the user to run and read.
 MATERIALIZE_HINT = ("tooling.py materialize", "--root", "--source", "--apply", "consumer-contract.md")
@@ -71,6 +73,14 @@ data = sys.stdin.buffer.read().decode() if sys.argv[1:2] == ["push"] else None
 with open(os.environ["STUB_PIN_LOG"], "a", encoding="utf-8") as handle:
     handle.write(json.dumps({"argv": sys.argv[1:], "stdin": data}) + "\\n")
 sys.exit(int(os.environ.get("STUB_PIN_EXIT", "0")))
+"""
+# Appends a CALL line and its stdin to STUB_ADR_LOG, then exits with STUB_ADR_EXIT. It stands in for the
+# ADR citation check that the pin delivers (ToolTempest ADR-0026); the tests that use the `real_adr_check`
+# fixture run the installed script instead.
+STUB_ADR = """\
+#!/usr/bin/env bash
+{ printf 'CALL\\n'; cat; } >> "$STUB_ADR_LOG"
+exit "${STUB_ADR_EXIT:-0}"
 """
 # Records its argv and (for --push-stdin) its stdin as one JSON line, prints STUB_EVIDENCE_OUTPUT
 # (by default the PASS line of the mode it was called in), then exits with STUB_EVIDENCE_EXIT. A ref
@@ -149,6 +159,7 @@ class Lab:
             "STUB_PIN_LOG": str(self.base / "pin.log"),
             "STUB_SCAN_LOG": str(self.base / "scan.log"),
             "STUB_EVIDENCE_LOG": str(self.base / "evidence.log"),
+            "STUB_ADR_LOG": str(self.base / "adr.log"),
             "GIT_AUTHOR_NAME": "t",
             "GIT_AUTHOR_EMAIL": "t@t",
             "GIT_COMMITTER_NAME": "t",
@@ -213,6 +224,7 @@ class Lab:
             handle.write(f"/{DOCOPS_REL}\n")  # so does the materialized DocOps checker
             handle.write(f"/{PIN_REL}\n")  # and the materialized pin check
             handle.write(f"/{EVIDENCE_REL}\n")  # and the materialized evidence tool
+            handle.write(f"/{ADR_REL}\n")  # and the materialized ADR citation check
             handle.write("/scripts/docops_core/\n")  # with the package it imports
         self.core(self.proj)
         self.git(self.proj, "add", "-A")
@@ -233,8 +245,8 @@ class Lab:
         path.write_bytes(data)
 
     def core(self, cwd):
-        """Place the (stub) DocOps checker, pin check and evidence tool where the materializer would."""
-        for rel, body in ((DOCOPS_REL, STUB_DOCOPS), (PIN_REL, STUB_PIN), (EVIDENCE_REL, STUB_EVIDENCE)):
+        """Place the (stub) DocOps checker, pin check, evidence tool and ADR check where the materializer would."""
+        for rel, body in ((DOCOPS_REL, STUB_DOCOPS), (PIN_REL, STUB_PIN), (EVIDENCE_REL, STUB_EVIDENCE), (ADR_REL, STUB_ADR)):
             path = Path(cwd) / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(body, encoding="utf-8")
@@ -244,6 +256,13 @@ class Lab:
         if not log.exists():
             return []
         return [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+
+    def adr_calls(self):
+        """The stdin of every call of the ADR check stub, one string per call."""
+        log = Path(self.env["STUB_ADR_LOG"])
+        if not log.exists():
+            return []
+        return log.read_text(encoding="utf-8").split("CALL\n")[1:]
 
     def pin_calls(self):
         log = Path(self.env["STUB_PIN_LOG"])
@@ -820,6 +839,132 @@ def test_d9_pre_push_makes_no_freshness_check_against_the_upstream(active):
 
 # --- 7.3b the pin check is the first step of both hooks (ADR-0031) ------------
 
+# --- the ADR citation check (universal rule DR-11, ToolTempest ADR-0026, Radar ADR-0034) ---
+
+CITING_DOC = "docs/ARCHITECTURE.md"
+
+
+def test_a1_pre_push_gives_the_adr_check_the_captured_ref_updates_once(active):
+    lab, p = active, active.proj
+    old = lab.git(p, "rev-parse", "origin/main").stdout.strip()
+    new = commit_work(lab, p)
+    result = ok(lab.push(p, "main"))
+    assert "All checks passed" in text(result)
+    assert lab.adr_calls() == [f"refs/heads/main {new} refs/heads/main {old}\n"]
+
+
+def test_a2_two_refs_reach_the_adr_check_in_one_call(active):
+    lab, p = active, active.proj
+    lab.git(p, "branch", "second")
+    commit_work(lab, p)
+    ok(lab.push(p, "main", "second"))
+    (stdin,) = lab.adr_calls()
+    assert sorted(line.split()[0] for line in stdin.splitlines()) == ["refs/heads/main", "refs/heads/second"]
+
+
+def test_a3_a_push_that_updates_nothing_runs_and_needs_no_adr_check(active):
+    lab, p = active, active.proj
+    result = ok(lab.push(p, "main"))
+    assert "Everything up-to-date" in text(result) and "ADR citation check: N/A" in text(result)
+    assert lab.adr_calls() == []
+    (p / ADR_REL).unlink()  # nothing to check also means no script is needed
+    ok(lab.push(p, "main"))
+
+
+@pytest.mark.parametrize("code", ["1", "2"])
+def test_a4_pre_push_blocks_on_every_nonzero_adr_check_exit(active, code):
+    lab, p = active, active.proj
+    commit_work(lab, p)
+    before = lab.remote_heads()
+    result = blocked(lab.run(["git", "push", "origin", "main"], p, extra={"STUB_ADR_EXIT": code}))
+    assert "ADR citation check failed; push blocked" in text(result)
+    assert lab.remote_heads() == before
+
+
+def test_a5_pre_push_blocks_when_the_adr_check_is_missing_and_there_are_ref_updates(active):
+    lab, p = active, active.proj
+    commit_work(lab, p)
+    (p / ADR_REL).unlink()
+    before = lab.remote_heads()
+    result = blocked(lab.push(p, "main"))
+    assert "scripts/check-adr-citation.sh not found" in text(result) and "push blocked" in text(result)
+    for needle in MATERIALIZE_HINT:
+        assert needle in text(result)
+    assert lab.remote_heads() == before
+
+
+def test_a6_a_data_only_worktree_uses_the_adr_check_of_the_main_worktree(active):
+    lab, p = active, active.proj
+    lab.make_orphan(p, "vault", {"d.md": "1\n"})
+    vwt = lab.base / "awt"
+    lab.git(p, "worktree", "add", "-q", str(vwt), "vault")
+    assert not (vwt / "scripts").exists()
+    (vwt / "d.md").write_text("2\n")
+    lab.git(vwt, "add", "d.md")
+    ok(lab.commit_cmd(vwt, "data"))
+    ok(lab.run(["git", "push", "origin", "vault"], vwt))
+    (stdin,) = lab.adr_calls()
+    assert stdin.split()[0] == "refs/heads/vault"
+
+
+def test_a7_a_failing_docops_check_blocks_before_the_adr_check_runs(active):
+    lab, p = active, active.proj
+    commit_work(lab, p)
+    blocked(lab.run(["git", "push", "origin", "main"], p, extra={"STUB_DOCOPS_EXIT": "1"}))
+    assert lab.adr_calls() == []
+
+
+def test_a8_a_failing_adr_check_blocks_before_the_evidence_gate_runs(active):
+    lab, p = active, active.proj
+    commit_work(lab, p)
+    blocked(lab.run(["git", "push", "origin", "main"], p, extra={"STUB_ADR_EXIT": "1"}))
+    assert lab.evidence_calls() == []
+
+
+# The same step with the installed script: what it decides on real commits.
+
+@pytest.fixture
+def real_adr_check(active):
+    """The lab with this repository's installed ADR citation check instead of the stub."""
+    script = REPO / ADR_REL
+    if not script.is_file():
+        pytest.skip("ToolTempest core is not materialized (it is untracked; CI has none)")
+    shutil.copy2(script, active.proj / ADR_REL)
+    return active
+
+
+def commit_doc(lab, p, rel, content):
+    path = p / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content)
+    lab.git(p, "add", rel)
+    ok(lab.commit_cmd(p, f"doc {rel}"))
+
+
+def test_a9_the_installed_check_blocks_a_push_whose_tip_cites_an_adr_by_number(real_adr_check):
+    lab, p = real_adr_check, real_adr_check.proj
+    commit_doc(lab, p, CITING_DOC, "The design follows ADR-0007.\n")
+    before = lab.remote_heads()
+    result = blocked(lab.push(p, "main"))
+    assert "found ADR-number citation" in text(result) and "ADR citation check failed; push blocked" in text(result)
+    assert lab.remote_heads() == before
+
+
+def test_a10_the_installed_check_passes_a_tip_that_cites_an_adr_only_in_the_backlog(real_adr_check):
+    lab, p = real_adr_check, real_adr_check.proj
+    commit_doc(lab, p, "docs/BACKLOG.md", "B-001 follows ADR-0007.\n")
+    result = ok(lab.push(p, "main"))
+    assert "no ADR-number citations" in text(result)
+
+
+def test_a11_the_installed_check_judges_the_tip_not_the_history(real_adr_check):
+    lab, p = real_adr_check, real_adr_check.proj
+    commit_doc(lab, p, CITING_DOC, "The design follows ADR-0007.\n")
+    commit_doc(lab, p, CITING_DOC, "The design is described here.\n")
+    result = ok(lab.push(p, "main"))
+    assert "no ADR-number citations" in text(result)
+
+
 def test_p1_pre_commit_runs_the_pin_check_in_commit_mode_for_this_tree(active):
     lab, p = active, active.proj
     lab.stage_readme(p, "doc\n")
@@ -1072,7 +1217,7 @@ def test_s9_a_missing_scanner_blocks_the_push_and_says_how_to_install_it(active)
     assert lab.remote_heads() == before
 
 
-@pytest.mark.parametrize("failing", ["pin", "lock-guard", "docops", "evidence"])
+@pytest.mark.parametrize("failing", ["pin", "lock-guard", "docops", "adr-check", "evidence"])
 def test_s10_the_scan_runs_after_every_other_step(active, failing):
     lab, p = active, active.proj
     extra = {}
@@ -1080,6 +1225,8 @@ def test_s10_the_scan_runs_after_every_other_step(active, failing):
         extra["STUB_PIN_EXIT"] = "1"
     elif failing == "docops":
         extra["STUB_DOCOPS_EXIT"] = "1"
+    elif failing == "adr-check":
+        extra["STUB_ADR_EXIT"] = "1"
     elif failing == "evidence":
         extra["STUB_EVIDENCE_EXIT"] = "1"
     else:

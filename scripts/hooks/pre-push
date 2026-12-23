@@ -144,6 +144,39 @@ elif ! python3 "$DOCOPS_CHECKER" check --repo "$REPO_ROOT" --push-stdin < "$PUSH
   exit 1
 fi
 
+# ADR citation check (universal rule DR-11, ToolTempest ADR-0026) over the same
+# captured ref updates. The installed script reads docs/ARCHITECTURE.md,
+# docs/ROADMAP.md and docs/CONSTITUTION.md from the tip of each pushed ref and exits
+# 0 only when none of them cites an ADR by number; docs/BACKLOG.md MAY. Zero bytes
+# means the push updates nothing: N/A. Any non-empty input needs the script, and a
+# missing script or any non-zero exit (1 citation, 2 no verdict) blocks the push.
+# Looked up like the DocOps checker: this worktree first, then the main worktree.
+# No network call is made by this hook.
+resolve_adr_checker() {
+  local common candidate
+  common="$(cd "$(git rev-parse --git-common-dir)" && pwd)"
+  for candidate in "$REPO_ROOT/scripts/check-adr-citation.sh" "$(dirname "$common")/scripts/check-adr-citation.sh"; do
+    if [ -f "$candidate" ]; then
+      echo "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+if [ ! -s "$PUSH_CAPTURE" ]; then
+  echo "[pre-push] ADR citation check: N/A -- no ref updates to validate."
+elif ! ADR_CHECKER="$(resolve_adr_checker)"; then
+  echo "[pre-push] scripts/check-adr-citation.sh not found in this or the main worktree; push blocked."
+  echo "[pre-push] Materialize the ToolTempest core component. From a ToolTempest checkout that contains the commit pinned in .tooltempest.lock, run:"
+  echo "[pre-push]   python3 <tooltempest-checkout>/scripts/tooling.py materialize --root '$REPO_ROOT' --source <tooltempest-checkout> --apply"
+  echo "[pre-push] Procedure: docs/tooltempest/consumer-contract.md in mikkiola/tooltempest."
+  exit 1
+elif ! bash "$ADR_CHECKER" < "$PUSH_CAPTURE"; then
+  echo "[pre-push] ADR citation check failed; push blocked."
+  exit 1
+fi
+
 # Evidence gate (ToolTempest ADR-0024, universal rule RV-12). A pushed tip needs a
 # record, written by `python3 scripts/evidence.py run`, that every command of its
 # .evidence-checks passed on exactly its tree. Only a PASS verdict with exit 0 lets

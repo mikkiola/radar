@@ -20,10 +20,9 @@ keeps cross-references unambiguous. IDs are inline: on the heading line
 (`#### [B-NNN]`) for a titled entry, on the bullet itself for a plain
 list-item entry — see tooltempest's Documentation Rules
 (`docs/reference/documentation-rules.md`) for the full `Closes: B-NNN`
-closure convention this ID scheme supports. Radar has no local
-ADR-citation pre-push gate (unlike article-pipeline's DocOps tooling)
-— there's no citation-format rule for this ID scheme to be exempt
-from; it works the same way regardless.
+closure convention this ID scheme supports. The pre-push hook runs
+ToolTempest's ADR citation check (ADR-0034); rule DR-11 exempts this file,
+so a `B-NNN` entry may cite an ADR number here.
 
 ## Closed this revision (2026-08-25 / 2026-08-26)
 
@@ -661,3 +660,14 @@ Run evidence: the gaps were reproduced on scratch copies on 2026-11-06.
 - [ ] Decide whether the move is needed at all.
 **Source.** Session 2026-11-06, decision to keep the ADR-0025 guard separate in
 Stage 7.
+
+#### [B-034] P2 — Constitution section 14 says that no check enforces DR-11
+Found: 2026-12-23, pre-commit review of the commit that wires the ADR citation check into `pre-push`.
+`docs/CONSTITUTION.md` section 14 states "No check enforces DR-11 here." After that commit the
+statement is false: `grep -n -F 'check-adr-citation.sh' scripts/hooks/pre-push` lists the step
+(ADR-0034). An agent MUST NOT edit a Constitution without an explicit Owner question (universal
+rule WR-13, "How a rule changes"), so the sentence stays until the Owner decides.
+- [ ] Owner decides how section 14 changes (for example: point to the `pre-push` step, or delete
+      the sentence). The change is a Constitution amendment: an Accepted ADR and the edit to
+      `docs/CONSTITUTION.md` in the same change.
+**Source.** Pre-commit review of the wiring commit, 2026-12-23. No external AI contributed.
