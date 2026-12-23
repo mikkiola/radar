@@ -696,8 +696,15 @@ Found: 2026-12-23, second review pass of the B-027 fix.
 When the first replacement `mv` fails, `scripts/install-hooks.sh` prints "could not install <hook>; previous hooks
 were restored (backups kept)" although no hook was replaced before it and nothing was restored. No hook changes in that
 path, so no data is lost; the wording is wrong. `grep -n 'previous hooks were restored' scripts/install-hooks.sh` shows the line.
-- [ ] Print the sentence only when the rollback ran (the list of installed hooks is not empty), and cover it in
+- [x] Print the sentence only when the rollback ran (the list of installed hooks is not empty), and cover it in
       `tests/test_install_hooks.py`.
+**Update 2026-12-23.** The Owner told the session to do this entry ("делай B-035"). The failure message now has three
+forms: no hook was changed, the replaced hooks were restored, or the rollback was incomplete. The last form covers
+a rollback that itself failed, which the original wording also reported as restored. Tests in
+`tests/test_install_hooks.py`: `test_i5_failure_of_the_first_rename_says_that_no_hook_was_changed_and_never_that_hooks_were_restored`,
+`test_i5_a_completed_rollback_says_that_the_replaced_hooks_were_restored` and
+`test_i5_a_failed_rollback_is_reported_as_incomplete_and_never_as_restored`. `python3 -m pytest tests/test_install_hooks.py -q -k i5`
+runs them under each bash that the suite finds. The entry stays open until the Owner closes it (WR-5).
 **Source.** Second review pass of the B-027 fix, 2026-12-23. No external AI contributed.
 
 #### [B-036] P2 — Unpublished Phase 6 vault-pipeline work sits on a local branch and its IDs clash with main

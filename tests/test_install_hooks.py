@@ -140,7 +140,9 @@ def seed_old_hooks(proj):
 
 
 def install_shim(base, fail_on, tool="mv"):
-    """A PATH shim for `tool` (mv or cp) that fails on its `fail_on`-th call and otherwise runs the real one."""
+    """A PATH shim for `tool` (mv or cp) that fails on its `fail_on`-th call (an int, or a tuple of call numbers)
+    and otherwise runs the real one."""
+    calls = fail_on if isinstance(fail_on, tuple) else (fail_on,)
     shim = base / f"shim-{tool}"
     shim.mkdir()
     script = shim / tool
@@ -149,14 +151,14 @@ def install_shim(base, fail_on, tool="mv"):
         'n=$(cat "$COUNTER" 2>/dev/null || echo 0)\n'
         "n=$((n + 1))\n"
         'echo "$n" > "$COUNTER"\n'
-        f'if [ "$n" = "$FAIL_ON" ]; then echo "shim: simulated {tool} failure" >&2; exit 1; fi\n'
+        f'case ",$FAIL_ON," in *",$n,"*) echo "shim: simulated {tool} failure" >&2; exit 1;; esac\n'
         f'exec /bin/{tool} "$@"\n'
     )
     script.chmod(0o755)
     return {
         "PATH": f"{shim}{os.pathsep}{os.environ.get('PATH', '/usr/bin:/bin')}",
         "COUNTER": str(base / f"{tool}-count"),
-        "FAIL_ON": str(fail_on),
+        "FAIL_ON": ",".join(str(call) for call in calls),
     }
 
 
@@ -286,6 +288,40 @@ def test_i1_a_failed_move_aside_never_names_a_file_that_was_not_moved(proj):
     proj.write_hook("pre-commit" + SUFFIX, OLDER_BACKUP)
     result = blocked(proj.install(extra=install_shim(proj.base, fail_on=1)))
     assert "NOTE:" not in result.stderr
+
+
+@pytest.mark.parametrize("bash", BASHES)
+def test_i5_failure_of_the_first_rename_says_that_no_hook_was_changed_and_never_that_hooks_were_restored(proj, bash):
+    seed_old_hooks(proj)
+    result = blocked(proj.install(bash, extra=install_shim(proj.base, fail_on=1)))
+    assert "simulated mv failure" in text(result)
+    assert "no hook was changed" in text(result)
+    assert "restored" not in text(result)  # nothing was installed, so nothing was rolled back
+    assert "ROLLBACK" not in text(result)
+    for hook in HOOKS:
+        assert (proj.hooks / hook).read_text() == old_body(hook)
+        assert (proj.hooks / (hook + SUFFIX)).read_text() == old_body(hook)  # the backups are kept
+    assert proj.temporaries() == []
+
+
+@pytest.mark.parametrize("bash", BASHES)
+def test_i5_a_completed_rollback_says_that_the_replaced_hooks_were_restored(proj, bash):
+    seed_old_hooks(proj)
+    result = blocked(proj.install(bash, extra=install_shim(proj.base, fail_on=2)))
+    assert "the hooks replaced before it were restored" in text(result)
+    assert "ROLLBACK FAILED" not in text(result)
+
+
+@pytest.mark.parametrize("bash", BASHES)
+def test_i5_a_failed_rollback_is_reported_as_incomplete_and_never_as_restored(proj, bash):
+    seed_old_hooks(proj)
+    # mv call 1 replaces pre-commit, call 2 replaces pre-push and fails, call 3 is the rollback of pre-commit and fails
+    result = blocked(proj.install(bash, extra=install_shim(proj.base, fail_on=(2, 3))))
+    assert "ROLLBACK FAILED for pre-commit" in text(result)
+    assert "the rollback was incomplete" in text(result)
+    assert "were restored" not in text(result)
+    assert (proj.hooks / ("pre-commit" + SUFFIX)).read_text() == old_body("pre-commit")  # the backup is kept for the printed restore
+    assert proj.temporaries() == []
 
 
 @pytest.mark.parametrize("bash", BASHES)

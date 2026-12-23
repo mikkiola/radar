@@ -21,7 +21,9 @@
 #   - New hook bodies are staged as temporary files first; any failure removes
 #     them and changes nothing.
 #   - If replacing the second hook fails after the first was replaced, the
-#     first is restored from its backup (or removed if it did not exist).
+#     first is restored from its backup (or removed if it did not exist). The
+#     failure message says which of three things happened: no hook was
+#     changed, the replaced hooks were restored, or the rollback was incomplete.
 #   - Re-running when everything is already installed changes nothing.
 #   - Hooks that are not managed here are never read or modified.
 # Limitation: the two renames are not one atomic step. If the process is killed
@@ -160,7 +162,7 @@ done
 INSTALLED=()
 rollback() {
   echo "ROLLBACK: restoring the previous hooks" >&2
-  local n=${#INSTALLED[@]} j k hook target backup restore
+  local n=${#INSTALLED[@]} j k hook target backup restore failed=0
   for ((j = 0; j < n; j++)); do
     hook="${INSTALLED[$j]}"
     target="$hooks_dir/$hook"
@@ -168,7 +170,7 @@ rollback() {
     for k in "${!HOOKS[@]}"; do
       [ "${HOOKS[$k]}" = "$hook" ] || continue
       if [ "${STATES[$k]}" = "absent" ]; then
-        rm -f "$target" || echo "ROLLBACK FAILED for $hook: remove $target manually" >&2
+        rm -f "$target" || { echo "ROLLBACK FAILED for $hook: remove $target manually" >&2; failed=1; }
       else
         restore="$hooks_dir/.$hook.restore.$$"
         if cp -p "$backup" "$restore" && mv -f "$restore" "$target"; then
@@ -176,20 +178,25 @@ rollback() {
         else
           rm -f "$restore"
           echo "ROLLBACK FAILED for $hook: run: cp -p '$backup' '$target'" >&2
+          failed=1
         fi
       fi
     done
   done
+  return "$failed"
 }
 
 for i in "${!HOOKS[@]}"; do
   [ "${STATES[$i]}" = "identical" ] && continue
   hook="${HOOKS[$i]}"
   if ! mv -f "$hooks_dir/.$hook.new.$$" "$hooks_dir/$hook"; then
-    if [ "${#INSTALLED[@]}" -gt 0 ]; then
-      rollback
+    if [ "${#INSTALLED[@]}" -eq 0 ]; then
+      fail "could not install $hook; no hook was changed (backups kept)"
+    elif rollback; then
+      fail "could not install $hook; the hooks replaced before it were restored (backups kept)"
+    else
+      fail "could not install $hook; the rollback was incomplete, see the ROLLBACK FAILED lines above (backups kept)"
     fi
-    fail "could not install $hook; previous hooks were restored (backups kept)"
   fi
   INSTALLED+=("$hook")
 done
