@@ -680,7 +680,7 @@ Run evidence: the gaps were reproduced on scratch copies on 2026-11-06.
 **Source.** Session 2026-11-06, decision to keep the ADR-0025 guard separate in
 Stage 7.
 
-#### [B-034] P2 — Constitution section 14 says that no check enforces DR-11
+#### [B-034] P2 — Constitution section 14 says that no check enforces DR-11 — RESOLVED
 Found: 2026-12-23, pre-commit review of the commit that wires the ADR citation check into `pre-push`.
 `docs/CONSTITUTION.md` section 14 states "No check enforces DR-11 here." After that commit the
 statement is false: `grep -n -F 'check-adr-citation.sh' scripts/hooks/pre-push` lists the step
@@ -689,26 +689,26 @@ rule WR-13, "How a rule changes"), so the sentence stays until the Owner decides
 - [x] Owner decides how section 14 changes (for example: point to the `pre-push` step, or delete
       the sentence). The change is a Constitution amendment: an Accepted ADR and the edit to
       `docs/CONSTITUTION.md` in the same change.
-**Update 2026-12-23.** The Owner told the session to correct section 14 ("правь §14"). Section 14 now says that
-`scripts/hooks/pre-push` runs the ADR citation check that enforces DR-11 (`grep -n 'enforces DR-11' docs/CONSTITUTION.md` shows the sentence). The edit states a fact that the Accepted
-ADR-0034 already decides and sets no new rule, so no new ADR accompanies it. The entry stays open until the Owner
-closes it (WR-5).
+**Resolution, 2026-12-23 (Owner go-ahead in the project thread; fix in `b48fa90`).** The Owner told the session to
+correct section 14 ("правь §14") and then to close this entry. Section 14 now says that `scripts/hooks/pre-push` runs the
+ADR citation check that enforces DR-11 (`grep -n 'enforces DR-11' docs/CONSTITUTION.md` shows the sentence). The edit
+states a fact that the Accepted ADR-0034 already decides and sets no new rule, so no new ADR accompanies it.
 **Source.** Pre-commit review of the wiring commit, 2026-12-23. No external AI contributed.
 
-#### [B-035] P3 — install-hooks.sh says "previous hooks were restored" when nothing was restored
+#### [B-035] P3 — install-hooks.sh says "previous hooks were restored" when nothing was restored — RESOLVED
 Found: 2026-12-23, second review pass of the B-027 fix.
 When the first replacement `mv` fails, `scripts/install-hooks.sh` prints "could not install <hook>; previous hooks
 were restored (backups kept)" although no hook was replaced before it and nothing was restored. No hook changes in that
 path, so no data is lost; the wording is wrong. `grep -n 'previous hooks were restored' scripts/install-hooks.sh` shows the line.
 - [x] Print the sentence only when the rollback ran (the list of installed hooks is not empty), and cover it in
       `tests/test_install_hooks.py`.
-**Update 2026-12-23.** The Owner told the session to do this entry ("делай B-035"). The failure message now has three
-forms: no hook was changed, the replaced hooks were restored, or the rollback was incomplete. The last form covers
+**Resolution, 2026-12-23 (Owner go-ahead in the project thread; fix in `b479afd`).** The Owner told the session to do
+this entry ("делай B-035") and then to close it. The failure message now has three forms: no hook was changed, the replaced hooks were restored, or the rollback was incomplete. The last form covers
 a rollback that itself failed, which the original wording also reported as restored. Tests in
 `tests/test_install_hooks.py`: `test_i5_failure_of_the_first_rename_says_that_no_hook_was_changed_and_never_that_hooks_were_restored`,
 `test_i5_a_completed_rollback_says_that_the_replaced_hooks_were_restored` and
 `test_i5_a_failed_rollback_is_reported_as_incomplete_and_never_as_restored`. `python3 -m pytest tests/test_install_hooks.py -q -k i5`
-runs them under each bash that the suite finds. The entry stays open until the Owner closes it (WR-5).
+runs them under each bash that the suite finds; the full suite passed 280 of 280 on `b48fa90`.
 **Source.** Second review pass of the B-027 fix, 2026-12-23. No external AI contributed.
 
 #### [B-036] P2 — Unpublished Phase 6 vault-pipeline work sits on a local branch and its IDs clash with main
