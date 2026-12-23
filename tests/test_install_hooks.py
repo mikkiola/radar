@@ -139,33 +139,169 @@ def seed_old_hooks(proj):
         proj.write_hook(hook, old_body(hook))
 
 
-def install_shim(base, fail_on):
-    shim = base / "shim"
+def install_shim(base, fail_on, tool="mv"):
+    """A PATH shim for `tool` (mv or cp) that fails on its `fail_on`-th call and otherwise runs the real one."""
+    shim = base / f"shim-{tool}"
     shim.mkdir()
-    script = shim / "mv"
+    script = shim / tool
     script.write_text(
         "#!/bin/sh\n"
         'n=$(cat "$COUNTER" 2>/dev/null || echo 0)\n'
         "n=$((n + 1))\n"
         'echo "$n" > "$COUNTER"\n'
-        'if [ "$n" = "$FAIL_ON" ]; then echo "shim: simulated mv failure" >&2; exit 1; fi\n'
-        'exec /bin/mv "$@"\n'
+        f'if [ "$n" = "$FAIL_ON" ]; then echo "shim: simulated {tool} failure" >&2; exit 1; fi\n'
+        f'exec /bin/{tool} "$@"\n'
     )
     script.chmod(0o755)
     return {
         "PATH": f"{shim}{os.pathsep}{os.environ.get('PATH', '/usr/bin:/bin')}",
-        "COUNTER": str(base / "mv-count"),
+        "COUNTER": str(base / f"{tool}-count"),
         "FAIL_ON": str(fail_on),
     }
 
 
-def test_i1_an_existing_different_backup_is_never_overwritten(proj):
+def aside_files(proj, hook):
+    """The earlier backups that the installer moved aside for `hook`."""
+    prefix = hook + SUFFIX + ".superseded-"
+    return sorted(p for p in proj.hooks.iterdir() if p.name.startswith(prefix))
+
+
+def install_date_shim(base, stamps):
+    """A `date` that prints the given stamps one by one (the last one repeats), so the aside names are known."""
+    shim = base / "dateshim"
+    shim.mkdir()
+    script = shim / "date"
+    script.write_text(
+        "#!/bin/sh\n"
+        'n=$(cat "$DATE_COUNTER" 2>/dev/null || echo 0)\n'
+        "n=$((n + 1))\n"
+        'echo "$n" > "$DATE_COUNTER"\n'
+        'set -- ' + " ".join(stamps) + "\n"
+        'if [ "$n" -gt "$#" ]; then n=$#; fi\n'
+        'eval "echo \\${$n}"\n'
+    )
+    script.chmod(0o755)
+    return {
+        "PATH": f"{shim}{os.pathsep}{os.environ.get('PATH', '/usr/bin:/bin')}",
+        "DATE_COUNTER": str(base / "date-count"),
+    }
+
+
+OLDER_BACKUP = "#!/bin/sh\necho an older backup\n"
+
+
+@pytest.mark.parametrize("bash", BASHES)
+def test_i1_an_existing_different_backup_is_moved_aside_not_overwritten(proj, bash):
     seed_old_hooks(proj)
-    proj.write_hook("pre-commit" + SUFFIX, "#!/bin/sh\necho an older backup\n")
+    proj.write_hook("pre-commit" + SUFFIX, OLDER_BACKUP)
+    result = ok(proj.install(bash))
+    (aside,) = aside_files(proj, "pre-commit")
+    assert re.search(r"\.superseded-\d{8}T\d{6}Z$", aside.name)
+    assert aside.read_text() == OLDER_BACKUP  # nothing is overwritten or lost
+    assert (proj.hooks / ("pre-commit" + SUFFIX)).read_text() == old_body("pre-commit")  # the backup equals the replaced hook
+    assert sha(proj.hooks / "pre-commit") == sha(proj.source("pre-commit"))
+    assert "moved aside to" in text(result)
+    # the hook that had no earlier backup is handled as before
+    assert aside_files(proj, "pre-push") == []
+    assert (proj.hooks / ("pre-push" + SUFFIX)).read_text() == old_body("pre-push")
+    assert proj.temporaries() == []
+
+
+def test_i1_the_printed_restore_command_restores_the_replaced_hook_not_the_earlier_backup(proj):
+    seed_old_hooks(proj)
+    proj.write_hook("pre-commit" + SUFFIX, OLDER_BACKUP)
+    result = ok(proj.install())
+    commands = re.findall(r"^\s+(cp -p '[^']+' '[^']+')$", result.stdout, re.M)
+    (command,) = [c for c in commands if c.rstrip("'").endswith("/pre-commit")]
+    subprocess.run(command, shell=True, check=True, cwd=str(proj.root))
+    assert (proj.hooks / "pre-commit").read_text() == old_body("pre-commit")
+
+
+def test_i1_two_upgrades_in_a_row_keep_every_earlier_backup(proj):
+    seed_old_hooks(proj)
+    # every run reads the clock once, the first run moves nothing aside, so the stamps 2 and 3 name the two asides
+    extra = install_date_shim(proj.base, ["20260101T000001Z", "20260101T000002Z", "20260101T000003Z"])
+    ok(proj.install(extra=extra))  # backup = version 0, hook = version 1 (the source)
+    versions = {}
+    for n in (2, 3):
+        for hook in HOOKS:
+            with open(proj.source(hook), "a") as handle:
+                handle.write(f"# source version {n}\n")
+            versions[(hook, n - 1)] = (proj.hooks / hook).read_text()
+        ok(proj.install(extra=extra))
+    for hook in HOOKS:
+        names = [p.name for p in aside_files(proj, hook)]
+        assert names == [hook + SUFFIX + ".superseded-20260101T000002Z", hook + SUFFIX + ".superseded-20260101T000003Z"]
+        assert aside_files(proj, hook)[0].read_text() == old_body(hook)  # version 0 survives both upgrades
+        assert aside_files(proj, hook)[1].read_text() == versions[(hook, 1)]
+        assert (proj.hooks / (hook + SUFFIX)).read_text() == versions[(hook, 2)]
+        assert sha(proj.hooks / hook) == sha(proj.source(hook))
+
+
+def test_i1_an_aside_name_that_is_taken_is_refused_before_any_change(proj):
+    seed_old_hooks(proj)
+    proj.write_hook("pre-commit" + SUFFIX, OLDER_BACKUP)
+    proj.write_hook("pre-commit" + SUFFIX + ".superseded-20260101T000000Z", "# taken\n")
+    extra = install_date_shim(proj.base, ["20260101T000000Z"])
     before = proj.snapshot()
-    result = blocked(proj.install())
-    assert "already exists and differs" in text(result)
+    result = blocked(proj.install(extra=extra))
+    assert "already exists" in text(result) and "No hooks were changed" in text(result)
     assert proj.snapshot() == before
+
+
+def test_i1_a_failed_move_aside_changes_nothing(proj):
+    seed_old_hooks(proj)
+    proj.write_hook("pre-commit" + SUFFIX, OLDER_BACKUP)
+    before = proj.snapshot()
+    result = blocked(proj.install(extra=install_shim(proj.base, fail_on=1)))
+    assert "could not move the earlier backup" in text(result)
+    assert proj.snapshot() == before
+    assert proj.temporaries() == []
+
+
+def test_i1_a_failed_backup_copy_after_a_move_aside_restores_the_earlier_backup_and_names_the_other_aside(proj):
+    seed_old_hooks(proj)
+    older = {hook: f"#!/bin/sh\necho an older backup of {hook}\n" for hook in HOOKS}
+    for hook in HOOKS:
+        proj.write_hook(hook + SUFFIX, older[hook])
+    # cp calls: 1 and 2 stage the new bodies, 3 copies the new pre-commit backup, 4 copies the new pre-push backup and fails
+    result = blocked(proj.install(extra=install_shim(proj.base, fail_on=4, tool="cp")))
+    assert "could not create a verified backup of pre-push" in text(result)
+    assert "No hooks were changed" in text(result) or "no hooks were changed" in text(result)
+    # pre-push: the earlier backup is back under its name and nothing else was added for it
+    assert (proj.hooks / ("pre-push" + SUFFIX)).read_text() == older["pre-push"]
+    assert aside_files(proj, "pre-push") == []
+    # pre-commit was finished before the failure: its earlier backup stays aside and the message names it
+    (aside,) = aside_files(proj, "pre-commit")
+    assert aside.read_text() == older["pre-commit"]
+    assert (proj.hooks / ("pre-commit" + SUFFIX)).read_text() == old_body("pre-commit")
+    assert str(aside) in result.stderr  # the failure note on stderr, not the plan on stdout
+    for hook in HOOKS:
+        assert (proj.hooks / hook).read_text() == old_body(hook)  # no hook was changed
+    assert proj.temporaries() == []
+
+
+def test_i1_a_failed_move_aside_never_names_a_file_that_was_not_moved(proj):
+    seed_old_hooks(proj)
+    proj.write_hook("pre-commit" + SUFFIX, OLDER_BACKUP)
+    result = blocked(proj.install(extra=install_shim(proj.base, fail_on=1)))
+    assert "NOTE:" not in result.stderr
+
+
+@pytest.mark.parametrize("bash", BASHES)
+def test_i5_failure_of_the_second_rename_after_a_move_aside_rolls_back_to_the_replaced_hooks(proj, bash):
+    seed_old_hooks(proj)
+    proj.write_hook("pre-commit" + SUFFIX, OLDER_BACKUP)
+    # mv call 1 moves the earlier backup aside, call 2 replaces pre-commit, call 3 replaces pre-push and fails
+    result = blocked(proj.install(bash, extra=install_shim(proj.base, fail_on=3)))
+    assert "ROLLBACK" in text(result)
+    for hook in HOOKS:
+        assert (proj.hooks / hook).read_text() == old_body(hook)  # the rollback brings back the replaced hook ...
+        assert (proj.hooks / (hook + SUFFIX)).read_text() == old_body(hook)
+    (aside,) = aside_files(proj, "pre-commit")
+    assert aside.read_text() == OLDER_BACKUP  # ... and the earlier backup is still there
+    assert str(aside) in result.stderr  # ... and the failure message says where
+    assert proj.temporaries() == []
 
 
 def test_i1_a_backup_equal_to_the_current_hook_is_reused(proj):

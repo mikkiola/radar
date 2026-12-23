@@ -575,6 +575,12 @@ existing backups moved aside by hand first.
 - [ ] Decide the upgrade rule (for example one backup per replaced version, or
       keep the first backup and add no second) and cover it in
       `tests/test_install_hooks.py`. Not fixed in Stage 7: out of its scope.
+      Update 2026-12-23: the rule is "move the earlier backup aside to
+      `<hook>.pre-lockguard-backup.superseded-<UTC time>`, then make a new
+      backup of the current hook"; `scripts/install-hooks.sh` and
+      `tests/test_install_hooks.py` carry it. The Consequences sections of
+      ADR-0031, ADR-0032 and ADR-0033 still state the refusal as it was when
+      they were accepted. The entry stays open until the Owner closes it.
 **Source.** Session 2026-11-05, observed by running the installer against
 this repository's hooks directory.
 
@@ -671,3 +677,41 @@ rule WR-13, "How a rule changes"), so the sentence stays until the Owner decides
       the sentence). The change is a Constitution amendment: an Accepted ADR and the edit to
       `docs/CONSTITUTION.md` in the same change.
 **Source.** Pre-commit review of the wiring commit, 2026-12-23. No external AI contributed.
+
+#### [B-035] P3 — install-hooks.sh says "previous hooks were restored" when nothing was restored
+Found: 2026-12-23, second review pass of the B-027 fix.
+When the first replacement `mv` fails, `scripts/install-hooks.sh` prints "could not install <hook>; previous hooks
+were restored (backups kept)" although no hook was replaced before it and nothing was restored. No hook changes in that
+path, so no data is lost; the wording is wrong. `grep -n 'previous hooks were restored' scripts/install-hooks.sh` shows the line.
+- [ ] Print the sentence only when the rollback ran (the list of installed hooks is not empty), and cover it in
+      `tests/test_install_hooks.py`.
+**Source.** Second review pass of the B-027 fix, 2026-12-23. No external AI contributed.
+
+#### [B-036] P2 — Unpublished Phase 6 vault-pipeline work sits on a local branch and its IDs clash with main
+Found: 2026-12-23, while numbering B-035.
+The local branch `wip/vault-pipeline-20261112` is one snapshot commit
+(`21cf1a3`, 2026-11-12, on `7e66e19`), never pushed and 41 commits behind
+`main`. It holds the Phase 6 vault-pipeline work: 34 files, among them the new
+`src/vault_pipeline.py`, `docs/VAULT_PIPELINE.md` and a draft
+`docs/adr/0027-vault-pipeline-write-safety.md`, plus changed writers and
+workflows (25 of the 34 files exist in `main` and differ from the branch's versions).
+Its commit message says the branch must not be published or merged before a
+passing review, and records a code-reviewer result NO (HIGH: the Thursday 22:00
+UTC scheduled writers can collide). No file on `main` mentioned the branch
+before this entry. The branch has entries `[B-034]`, `[B-035]` and `[B-036]` of
+its own, different from the entries of the same IDs in `main`. Interpretation:
+BL-1 binds the IDs that are in `main`; the branch entries were never in `main`,
+so they take the next free IDs when the branch is rebased onto `main`. The ADR
+draft is not affected: `main` has no ADR-0027 (its sequence goes from 0026 to
+0029), and DR-2 forbids renumbering, so the draft keeps its number.
+- [ ] Owner decision: continue this work stream (rebase, review, publish) or
+      abandon it. It is a project-direction decision, not an agent decision.
+- [ ] If continued: rebase onto `main`, give the branch's three entries the
+      next free IDs at that time, keep the ADR number unless `main` has taken
+      it by then (DR-2: list the numbers in `origin/main`, every local branch
+      and every worktree before you assign one), and pass `code-reviewer`
+      before any publication.
+**Source.** The snapshot commit message and tree of the branch, read with
+`git log`, `git show` and `git diff` on 2026-12-23. The HIGH and the result NO
+are the earlier code-reviewer's claim as the commit message records it, not
+verified here. No external AI contributed.

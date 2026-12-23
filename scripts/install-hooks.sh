@@ -8,8 +8,16 @@
 #   - Preflight first: nothing is written until every check has passed,
 #     including "the vendored file is materialized and matches the lock".
 #   - An existing hook that differs is backed up as <hook>.pre-lockguard-backup.
-#     An existing backup is never overwritten: if it differs from the hook it
-#     would protect, the install is refused.
+#     An existing backup is never overwritten and never deleted. If it differs
+#     from the hook about to be replaced (it holds an earlier version), it is
+#     moved aside to <hook>.pre-lockguard-backup.superseded-<UTC time> first, so
+#     the backup always equals the hook that the rollback and the printed
+#     restore command bring back. The preflight refuses the install, before any
+#     write, when that name is already taken. A failed move aside or a failed
+#     verified copy of the new backup also refuses it, after the earlier backup
+#     is back under its name, and changes no hook. A moved-aside file is never
+#     read again by this script; every failure message names the files that
+#     stay moved aside.
 #   - New hook bodies are staged as temporary files first; any failure removes
 #     them and changes nothing.
 #   - If replacing the second hook fails after the first was replaced, the
@@ -18,7 +26,10 @@
 #   - Hooks that are not managed here are never read or modified.
 # Limitation: the two renames are not one atomic step. If the process is killed
 # between them, the previous hooks are in the backups; the manual restore
-# commands are printed before any change is made.
+# commands are printed before any change is made. If the process is killed
+# between moving an earlier backup aside and writing the new backup, no hook has
+# changed, the backup name is absent and the earlier backup is at its aside
+# name; the next run starts from a plain "differs" state and installs.
 set -euo pipefail
 
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -26,9 +37,14 @@ REPO_ROOT="$(cd "$SELF_DIR/.." && pwd)"
 SOURCE_DIR="$REPO_ROOT/scripts/hooks"
 HOOKS=(pre-commit pre-push)
 SUFFIX=".pre-lockguard-backup"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+MOVED_NOTE=""
 
 fail() {
   echo "FAIL: $1" >&2
+  if [ -n "$MOVED_NOTE" ]; then
+    printf 'NOTE: earlier backups were moved aside and stay there (they are not read again):\n%s' "$MOVED_NOTE" >&2
+  fi
   exit 1
 }
 
@@ -63,11 +79,14 @@ for hook in "${HOOKS[@]}"; do
     STATES+=("absent")
   elif cmp -s "$src" "$target"; then
     STATES+=("identical")
+  elif [ -e "$backup" ] && ! cmp -s "$target" "$backup"; then
+    aside="$backup.superseded-$STAMP"
+    if [ -e "$aside" ] || [ -L "$aside" ]; then
+      fail "cannot move the earlier backup $backup aside: $aside already exists; refusing to overwrite it (wait one second or move it away, then re-run). No hooks were changed."
+    fi
+    STATES+=("differs-aside")
   else
     STATES+=("differs")
-    if [ -e "$backup" ] && ! cmp -s "$target" "$backup"; then
-      fail "backup $backup already exists and differs from the current $hook; refusing to overwrite it (inspect both, move one aside, then re-run). No hooks were changed."
-    fi
   fi
 done
 
@@ -83,8 +102,13 @@ fi
 echo "Installing hooks into $hooks_dir"
 echo "To restore a previous hook manually: cp -p <hook>$SUFFIX <hook>   (or delete the hook for Git's default behavior)"
 for i in "${!HOOKS[@]}"; do
-  if [ "${STATES[$i]}" = "differs" ]; then
-    echo "  cp -p '$hooks_dir/${HOOKS[$i]}$SUFFIX' '$hooks_dir/${HOOKS[$i]}'"
+  case "${STATES[$i]}" in
+    differs | differs-aside)
+      echo "  cp -p '$hooks_dir/${HOOKS[$i]}$SUFFIX' '$hooks_dir/${HOOKS[$i]}'"
+      ;;
+  esac
+  if [ "${STATES[$i]}" = "differs-aside" ]; then
+    echo "The earlier backup of ${HOOKS[$i]} will be moved aside to: $hooks_dir/${HOOKS[$i]}$SUFFIX.superseded-$STAMP"
   fi
 done
 
@@ -105,14 +129,30 @@ for i in "${!HOOKS[@]}"; do
   chmod 755 "$tmp" || fail "could not chmod the staged ${HOOKS[$i]}; no hooks were changed"
 done
 
-# --- backups (never overwrite) ---------------------------------------------
+# --- backups (never overwrite, never delete) ------------------------------
 for i in "${!HOOKS[@]}"; do
-  [ "${STATES[$i]}" = "differs" ] || continue
+  case "${STATES[$i]}" in
+    differs | differs-aside) ;;
+    *) continue ;;
+  esac
   target="$hooks_dir/${HOOKS[$i]}"
   backup="$target$SUFFIX"
+  if [ "${STATES[$i]}" = "differs-aside" ]; then
+    aside="$backup.superseded-$STAMP"
+    mv -n "$backup" "$aside" || fail "could not move the earlier backup $backup aside; no hooks were changed"
+    [ ! -e "$backup" ] || fail "could not move the earlier backup $backup aside (the name $aside was taken meanwhile); no hooks were changed"
+  fi
   if [ ! -e "$backup" ]; then
-    cp -p "$target" "$backup" || fail "could not create backup $backup; no hooks were changed"
-    cmp -s "$target" "$backup" || { rm -f "$backup"; fail "backup of ${HOOKS[$i]} did not verify; no hooks were changed"; }
+    if ! cp -p "$target" "$backup" || ! cmp -s "$target" "$backup"; then
+      rm -f "$backup"
+      if [ "${STATES[$i]}" = "differs-aside" ]; then
+        mv "$aside" "$backup" || echo "WARNING: the earlier backup of ${HOOKS[$i]} stays at $aside" >&2
+      fi
+      fail "could not create a verified backup of ${HOOKS[$i]}; no hooks were changed"
+    fi
+  fi
+  if [ "${STATES[$i]}" = "differs-aside" ]; then
+    MOVED_NOTE="$MOVED_NOTE  $aside"$'\n'
   fi
 done
 
