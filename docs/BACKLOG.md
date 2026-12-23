@@ -563,7 +563,7 @@ file's `evidence_log`/body has grown by the time it's 30+ days old.
       of the same re-assessment-logic redesign, not a separate fix.
 **Source.** Session 2026-09-23, token-spend spike log recon.
 
-#### [B-027] P3 — scripts/install-hooks.sh cannot upgrade already-installed hooks
+#### [B-027] P3 — scripts/install-hooks.sh cannot upgrade already-installed hooks — RESOLVED
 Found: 2026-11-05, DocOps Stage 7.
 The installer refuses when an installed hook differs from its versioned source
 and a `<hook>.pre-lockguard-backup` already exists that differs from the
@@ -581,6 +581,19 @@ existing backups moved aside by hand first.
       `tests/test_install_hooks.py` carry it. The Consequences sections of
       ADR-0031, ADR-0032 and ADR-0033 still state the refusal as it was when
       they were accepted. The entry stays open until the Owner closes it.
+**Resolution, 2026-12-23 (Owner go-ahead in the project thread; fix in
+`476b910`).** `scripts/install-hooks.sh` no longer refuses when an earlier
+`<hook>.pre-lockguard-backup` differs from the installed hook. It moves that
+backup aside to `<hook>.pre-lockguard-backup.superseded-<UTC time>`, makes a new
+backup of the current hook and installs; nothing is overwritten or deleted.
+`tests/test_install_hooks.py` covers the rule, and `python3 -m pytest tests/`
+passed 277 of 277 on `476b910`. Not verified: the installer against the Owner's
+real hooks directory in the state before the fix. ADR-0025 stays true; the
+Consequences of ADR-0031, ADR-0032 and ADR-0033 still state the old refusal as it
+was when they were accepted. The original text and the checkboxes above stay as
+written. The "stays open" sentence in the update note above is superseded by this
+block.
+
 **Source.** Session 2026-11-05, observed by running the installer against
 this repository's hooks directory.
 
