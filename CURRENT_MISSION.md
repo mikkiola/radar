@@ -43,10 +43,6 @@ Not applicable: operation has no end state. The Owner switches the workstream
 
 ## BLOCKERS
 - None known.
-- Ambiguity, recorded rather than resolved: `docs/ROADMAP.md`'s Current pointer
-  still names [B-001]/[B-004] as the current P1 pool. It predates the
-  2026-09-23 cost investigation; [B-001] is already closed and [B-004] is
-  blocked. This card is the current target and the pointer MAY lag behind it.
 
 ## STATUS
 ACTIVE

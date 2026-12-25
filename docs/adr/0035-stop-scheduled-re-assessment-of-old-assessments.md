@@ -39,7 +39,7 @@ Accepted by the Owner on 2026-12-25, in the project thread that reviewed the tok
 ## Consequences
 
 - The model spend of the re-check stops from the next daily run on `main`.
-- The owner-opinion block (`## Мнение Ольги`) in an assessment file is read only by `src/update_assessments.py`. `grep -rn "read_owner_opinion" src/` prints its definition and one call in that script, and a definition in `src/analyze.py` that nothing calls. Opinions written there are processed by nothing now.
+- The owner-opinion block (`## Мнение Ольги`) in an assessment file is read only by `src/update_assessments.py`. `grep -rn "read_owner_opinion" src/` prints its definition and one call in that script. At the commit that recorded this decision it also printed an uncalled definition in `src/analyze.py`, which a later commit removed. Opinions written there are processed by nothing now.
 - An old `VALIDATED_SHIFT` assessment keeps its status longer, and `src/patterns.py` and `src/telegram_post.py` read that status. Only `recheck_lifecycle.py` can change it now.
 - The race of [B-009] between this script and `recheck_lifecycle.py` cannot occur in a scheduled run. It remains open for a manual run.
 - A reply-parsing loss that coexists with a green run status is a finding about the result, not the run. It is material for a future analysis of such cases.
