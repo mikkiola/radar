@@ -8,7 +8,7 @@ dependencies only.
 
 | Component | Status | Depends on | Validation | Commit |
 |---|---|---|---|---|
-| Collection & filtering (`radar_step0.py`, `filter.py`, `scorecard.py`) | Implemented | — (entry point; external sources: GitHub, HN, Reddit, AwesomeLists) | Running in production via `daily-run.yml`; `scorecard.py`'s OpenSSF Scorecard lookup is a third-party signal, not self-report | `1a6ed8c` (`radar_step0.py`, `scorecard.py`), `2908007` (`filter.py`) |
+| Collection & filtering (`radar_step0.py`, `filter.py`, `scorecard.py`) | Implemented — `scorecard.py` is not wired into the daily run | — (entry point; external sources: GitHub, HN, Reddit, AwesomeLists) | Running in production via `daily-run.yml`: `src/analyze.py` calls the `radar_step0.py` fetch functions and filters with `is_relevant()`. `scorecard.py` is reached only through `passes_filter()`, whose only caller is the `__main__` block of `radar_step0.py` (a manual run) (`grep -rn passes_filter src/ .github/` prints the definition in `src/filter.py` and that one call) | `1a6ed8c` (`radar_step0.py`, `scorecard.py`), `2908007` (`filter.py`) |
 | Assessment (`analyze.py`) | Implemented | Collection & filtering | `compute_status()` (`src/analyze.py:211`) computes verdict from structured model output (`novelty_score`, `cross_validation_confirmed`, `novelty_checklist_passes`) in code, never from the model's self-report; below `novelty_score` 4 no file is written at all (NOISE). `state_value` lifecycle axis tracked as a separate field, independent of this maturity snapshot | `4818962` |
 | Quarantine resolution (`promote_candidates.py`, `confirm_candidate.py`) | Implemented | Assessment | `apply_quarantine_gate()` (`src/analyze.py:222`) routes every fresh `VALIDATED_SHIFT` to `CANDIDATE` first, never publishes it directly. `promote_candidates.py` re-checks repo aliveness after `QUARANTINE_DAYS = 14` before promoting to `VALIDATED_SHIFT` (drops to `REJECTED_NOISE` if the repo went dark; retries on the next run if the aliveness check itself fails, never silently promoted). `confirm_candidate.py` requires an explicit human approve/reject for `CANDIDATE_LOW_CONFIDENCE` — time alone never resolves that state | `4818962` |
 | Lifecycle recheck (`recheck_lifecycle.py`) | Implemented — known race condition, unaddressed (see docs/BACKLOG.md [B-009]) | Assessment | Re-checks already-`VALIDATED_SHIFT` entries for staleness: `FROZEN_MONTHS = 6` (no repo activity), `RELEASES_STOPPED_MONTHS = 12` (no releases) | `4818962` |
@@ -48,4 +48,4 @@ dependencies only.
 | Pattern clustering & falsification (`patterns.py`) | Anthropic Sonnet |
 | Publishing (`telegram_post.py`) | Anthropic Sonnet, Telegram Bot API |
 | CI/CD, Platform | GitHub API |
-| Collection & filtering (`scorecard.py`) | OpenSSF Scorecard API |
+| Collection & filtering (`scorecard.py`, manual `radar_step0.py` run only) | OpenSSF Scorecard API |

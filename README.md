@@ -124,13 +124,13 @@ Layer 4 adds external analysts as a separate input to pattern clustering. `patte
 | `src/update_assessments.py` | Re-evaluate assessments older than 30 days | Haiku | manual only, not CI-invoked (`grep -rn update_assessments .github/` prints nothing) |
 | `src/radar_step0.py` | Collect: HN + Reddit + GitHub (new + hot) + AwesomeLists | — | helper module, imported by `analyze.py` |
 | `src/filter.py` | Topic filter (AI / MCP / LLM / automation) + traction check | — | helper module, imported by `analyze.py` |
-| `src/scorecard.py` | OpenSSF Scorecard lookup, feeds the traction filter | — | helper module, imported by `filter.py` |
+| `src/scorecard.py` | OpenSSF Scorecard lookup, used by `passes_filter()` | — | helper module, imported by `filter.py`; `passes_filter()` is called only by the manual `radar_step0.py` run, not by the daily run |
 | `src/vault_write.py` | Frontmatter/vault-file write helpers | — | helper module, imported by most scripts below |
 | `src/vault_language.py` | Detect assessment/pattern body language | — | helper module, imported by `patterns.py`, `update_assessments.py` |
 | `src/check_frontmatter.py` | Validate frontmatter status/state values before push | — | pre-push guard in `radar`, `confirm_candidate`, `promote_candidates`, `recheck_lifecycle`, `analysts`, `check_models`, `patterns` |
 | `src/confirm_candidate.py` | Human-in-the-loop confirm/reject of a `CANDIDATE` repo | — | `confirm_candidate` job, on demand (`$CONFIRM_REPO`) |
 | `src/promote_candidates.py` | Promote quarantined candidates after 14 days | — | `promote_candidates` job, daily |
-| `src/recheck_lifecycle.py` | Re-check `VALIDATED_SHIFT` lifecycle (frozen 6mo / releases stopped 12mo) | — | `recheck_lifecycle` job, daily |
+| `src/recheck_lifecycle.py` | Re-check `VALIDATED_SHIFT` lifecycle (frozen 6mo / releases stopped 12mo) | — | `recheck_lifecycle` job in `monthly-lifecycle.yml`, and on manual dispatch of `daily-run.yml` with `lifecycle_only` |
 | `src/fetch_analysts.py` | Parse external analysts, extract claims, save to `04_Analysts/` | Haiku | `analysts` job, every Friday |
 | `src/check_model_updates.py` | Check for new Claude model releases vs `model_config.json` | — | `check_models` job, every Friday |
 | `src/patterns.py` | Clustering + archiving + falsification + external analyst input | Sonnet | `patterns` job, every Friday |
