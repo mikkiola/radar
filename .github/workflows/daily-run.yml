@@ -42,9 +42,7 @@ jobs:
           VAULT_ROOT: ${{ github.workspace }}/vault_repo
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GH_READ_TOKEN: ${{ secrets.GH_READ_TOKEN }}
-        run: |
-          python3 src/analyze.py
-          python3 src/update_assessments.py
+        run: python3 src/analyze.py
 
       - uses: ./.github/actions/vault-write
         with:

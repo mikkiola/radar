@@ -533,6 +533,19 @@ file set that day, not yet measured.
       nothing relevant changed since the last check), batched, or
       capped on prompt body size — any of which is an architectural
       change to the pipeline's re-assessment logic, not a routine fix.
+
+Update 2026-12-25 (Owner decision): the step is disabled, not
+redesigned. `daily-run.yml` no longer runs `update_assessments.py`
+(`grep -rn update_assessments .github/` prints nothing); the script,
+its tests and the vault data stay. Why: the Owner read the
+`daily-run` logs of 2026-12-24 and 2026-12-25: 141-145 of 148 replies
+per run failed to parse (3 and 7 re-checks written; not re-verified in
+the session that disabled the step). The re-check prompt holds the
+assessment body, its age and the Owner opinion, and fetches no fresh
+project data (`grep -n "requests\.\|ghapi\|GH_READ" src/update_assessments.py`
+prints only the Anthropic call at line 140). The lines above describe
+the pre-disable behavior. The `/spec` item stays open and is not
+selected.
 **Source.** Session 2026-09-23, token-spend spike log recon
 (`daily-run.yml` run logs, 09-13 through 09-17).
 

@@ -121,7 +121,7 @@ Layer 4 adds external analysts as a separate input to pattern clustering. `patte
 | Script | What it does | Model | Runs via |
 |---|---|---|---|
 | `src/analyze.py` | SHIFT/NOISE evaluation, URL dedup | Haiku | `radar` job, daily |
-| `src/update_assessments.py` | Re-evaluate assessments older than 30 days | Haiku | `radar` job, daily |
+| `src/update_assessments.py` | Re-evaluate assessments older than 30 days | Haiku | manual only, not CI-invoked (`grep -rn update_assessments .github/` prints nothing) |
 | `src/radar_step0.py` | Collect: HN + Reddit + GitHub (new + hot) + AwesomeLists | — | helper module, imported by `analyze.py` |
 | `src/filter.py` | Topic filter (AI / MCP / LLM / automation) + traction check | — | helper module, imported by `analyze.py` |
 | `src/scorecard.py` | OpenSSF Scorecard lookup, feeds the traction filter | — | helper module, imported by `filter.py` |
