@@ -549,19 +549,19 @@ selected.
 **Source.** Session 2026-09-23, token-spend spike log recon
 (`daily-run.yml` run logs, 09-13 through 09-17).
 
-#### [B-025] P2 — No usage/token logging at any of the 6 Anthropic API call sites
+#### [B-025] P2 — No usage/token logging at any of the 7 Anthropic API call sites
 Found: 2026-09-23, same investigation session.
-None of the 6 files that call the Anthropic API (`analyze.py`,
+None of the 6 files with the 7 Anthropic API call sites (`analyze.py`,
 `update_assessments.py`, `patterns.py` x2, `fetch_analysts.py`,
 `check_model_updates.py`, `telegram_post.py`) read or log the `usage`
 field (`input_tokens`/`output_tokens`) from the API response. Per-call
 token cost is currently unobservable from any pipeline log — all cost
 analysis has to go through the Anthropic console instead.
-- [ ] Add usage logging (print or structured log) at each of the 6
+- [ ] Add usage logging (print or structured log) at each of the 7
       call sites. Assessed as low-effort/routine by the architect
       chat, not verified against actual implementation complexity —
       flag if adding usage logging touches shared code paths across
-      all 6 call sites in a way that turns out non-trivial.
+      all 7 call sites in a way that turns out non-trivial.
 **Source.** Session 2026-09-23, token-spend spike log recon.
 
 #### [B-026] P1 — update_assessments.py has no prompt truncation cap

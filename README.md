@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
 
-A measuring instrument for the agentic/AI market — not a news aggregator, not a GitHub scraper. It's a research platform for accumulating, validating, and evolving structured knowledge about shifts in the AI/MCP/LLM ecosystem: collecting signals from GitHub, HN, Reddit, and AwesomeLists, filtering noise, clustering patterns against external analyst opinions, publishing to Telegram, and rendering an interactive knowledge graph.
+A measuring instrument for the agentic/AI market — not a news aggregator, not a GitHub scraper. It's a research platform for accumulating, validating, and evolving structured knowledge about shifts in the AI/MCP/LLM ecosystem: collecting signals from GitHub, HN, and AwesomeLists (Reddit only in the manual `radar_step0.py` run), filtering noise, clustering patterns against external analyst opinions, publishing to Telegram, and rendering an interactive knowledge graph.
 
 This is a personal research instrument built for the author's own analysis — not a growth or audience product.
 
@@ -55,7 +55,7 @@ in a clone that holds the materialized core).
 ## How it works
 
 ```
-GitHub / HN / Reddit / AwesomeLists
+GitHub / HN / AwesomeLists
         ↓
 radar_step0.py      collect projects
         ↓
@@ -64,6 +64,8 @@ filter.py           keyword filter by topic
 analyze.py          Claude: SHIFT or NOISE
         ↓
 01_Assessments/     only SHIFT, URL deduplication
+        |
+        → telegram_post.py    posts a VALIDATED_SHIFT assessment, twice a day
         ↓
 patterns.py         Claude clusters assessments into patterns
         |
@@ -71,8 +73,6 @@ patterns.py         Claude clusters assessments into patterns
         |   04_Analysts/      structured claims from external sources
         ↓
 02_Patterns/        active patterns with confirmation / divergence notes
-        ↓
-telegram_post.py    post to channel twice a day
         ↓
 GitHub Pages        interactive graph of connections
 ```
@@ -84,7 +84,7 @@ Vault lives in the `vault` branch of the same repository. Obsidian reads it as a
 ## Five-layer architecture
 
 ```
-Layer 0 → Sources       GitHub / HN / Reddit / AwesomeLists
+Layer 0 → Sources       GitHub / HN / AwesomeLists
 Layer 1 → Signals       repositories, articles, posts
 Layer 2 → Assessment    SHIFT / NOISE  (analyze.py via Haiku)
 Layer 3 → Patterns      signal clusters (patterns.py via Sonnet)
@@ -110,7 +110,7 @@ Layer 4 adds external analysts as a separate input to pattern clustering. `patte
 
 **Multi-analyst intelligence layer** — external analysts plug in via config. Builder Radar today, Simon Willison or Latent Space tomorrow. Each analyst carries a trust weight that affects pattern confirmation scoring when multiple analysts are active.
 
-**Public site from a private vault** — vault branch → GitHub Pages → public interactive graph. Built with a 60-line custom script, no external graph dependencies.
+**Public site from the vault branch** (public, ADR-0014) — vault branch → GitHub Pages → public interactive graph. Built with a 60-line custom script, no external graph dependencies.
 
 **AI-powered newsletter template** — `telegram_post.py` generates a post from vault assessments via Claude. Change the data source and prompt — get an automated digest for any topic, any channel.
 
@@ -121,14 +121,14 @@ Layer 4 adds external analysts as a separate input to pattern clustering. `patte
 | Script | What it does | Model | Runs via |
 |---|---|---|---|
 | `src/analyze.py` | SHIFT/NOISE evaluation, URL dedup | Haiku | `radar` job, daily |
-| `src/update_assessments.py` | Re-evaluate assessments older than 30 days | Haiku | manual only, not CI-invoked (`grep -rn update_assessments .github/` prints nothing) |
-| `src/radar_step0.py` | Collect: HN + Reddit + GitHub (new + hot) + AwesomeLists | — | helper module, imported by `analyze.py` |
-| `src/filter.py` | Topic filter (AI / MCP / LLM / automation) + traction check | — | helper module, imported by `analyze.py` |
+| `src/update_assessments.py` | Re-evaluate assessments at least 30 days old | Haiku | manual only, not CI-invoked (`grep -rn update_assessments .github/` prints nothing) |
+| `src/radar_step0.py` | Collect: HN + GitHub (new + hot) + AwesomeLists; its manual `__main__` run also collects Reddit | — | helper module, imported by `analyze.py` |
+| `src/filter.py` | Topic filter (AI / MCP / LLM / automation): `is_relevant()`; traction check: `passes_filter()` | — | helper module; `analyze.py` imports `is_relevant()` only; `passes_filter()` runs in the manual `radar_step0.py` run |
 | `src/scorecard.py` | OpenSSF Scorecard lookup, used by `passes_filter()` | — | helper module, imported by `filter.py`; `passes_filter()` is called only by the manual `radar_step0.py` run, not by the daily run |
 | `src/vault_write.py` | Frontmatter/vault-file write helpers | — | helper module, imported by most scripts below |
 | `src/vault_language.py` | Detect assessment/pattern body language | — | helper module, imported by `patterns.py`, `update_assessments.py` |
 | `src/check_frontmatter.py` | Validate frontmatter status/state values before push | — | pre-push guard in `radar`, `confirm_candidate`, `promote_candidates`, `recheck_lifecycle`, `analysts`, `check_models`, `patterns` |
-| `src/confirm_candidate.py` | Human-in-the-loop confirm/reject of a `CANDIDATE` repo | — | `confirm_candidate` job, on demand (`$CONFIRM_REPO`) |
+| `src/confirm_candidate.py` | Human-in-the-loop confirm/reject of a `CANDIDATE_LOW_CONFIDENCE` repo | — | `confirm_candidate` job, on demand (`$CONFIRM_REPO`) |
 | `src/promote_candidates.py` | Promote quarantined candidates after 14 days | — | `promote_candidates` job, daily |
 | `src/recheck_lifecycle.py` | Re-check `VALIDATED_SHIFT` lifecycle (frozen 6mo / releases stopped 12mo) | — | `recheck_lifecycle` job in `monthly-lifecycle.yml`, and on manual dispatch of `daily-run.yml` with `lifecycle_only` |
 | `src/fetch_analysts.py` | Parse external analysts, extract claims, save to `04_Analysts/` | Haiku | `analysts` job, every Friday |
@@ -145,19 +145,19 @@ Layer 4 adds external analysts as a separate input to pattern clustering. `patte
 
 Repository: `github.com/mikkiola/radar`, branches `main` (scripts) and `vault` (data). CI runs via GitHub Actions workflows in `.github/workflows/`: `security`, `test`, `daily-run`, `monthly-lifecycle`, `weekly-patterns`, `publish`, `lint-vault`, `confirm-candidate`, `pages`.
 
-| Workflow file | Job(s) | Schedule (UTC) | Manual trigger |
+| Workflow file | Job(s) | Schedule | Manual trigger |
 |---|---|---|---|
-| `security.yml` | `security_secrets`, `security_deps` | daily 22:00 | yes |
+| `security.yml` | `security_secrets`, `security_deps` | daily | yes |
 | `test.yml` | `test` | — (push to `main`) | no |
-| `daily-run.yml` | `radar`, `promote_candidates`, `recheck_lifecycle` | daily 22:00 | yes (with `lifecycle_only`/`promote_only` inputs) |
-| `monthly-lifecycle.yml` | `recheck_lifecycle` | 1st of month, 17:00 | yes |
-| `weekly-patterns.yml` | `analysts`, `check_models`, `patterns` | Thursdays 22:00 | yes |
-| `publish.yml` | `publish` | daily 02:00 and 14:00 | yes |
-| `lint-vault.yml` | `lint_vault` | daily 22:00 | yes |
+| `daily-run.yml` | `radar`, `promote_candidates`; `recheck_lifecycle` on manual dispatch only | daily | yes (with `lifecycle_only`/`promote_only` inputs) |
+| `monthly-lifecycle.yml` | `recheck_lifecycle` | monthly | yes |
+| `weekly-patterns.yml` | `analysts`, `check_models`, `patterns` | weekly | yes |
+| `publish.yml` | `publish` | twice daily | yes |
+| `lint-vault.yml` | `lint_vault` | daily | yes |
 | `confirm-candidate.yml` | `confirm_candidate` | — | yes (requires `confirm_repo`/`confirm_decision` inputs) |
 | `pages.yml` | `build`, `deploy` | — (push to `main` or `vault`) | yes |
 
-Schedules were converted from the old GitLab pipeline's Asia/Bangkok cadence to UTC; exact GitHub Actions run times may vary by a few minutes under platform load (documented GitHub behavior, not a defect).
+Exact run times are in the `cron` entries of `.github/workflows/`.
 
 `patterns` waits on `analysts` and `check_models` (`needs:` in `weekly-patterns.yml`), so both finish before it runs.
 
