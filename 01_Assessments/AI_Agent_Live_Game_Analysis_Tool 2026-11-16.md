@@ -1,9 +1,9 @@
 ---
-status: VALIDATED_SHIFT
+status: CANDIDATE_LOW_CONFIDENCE
 maturity_score: 2
 novelty_score: 4
-state_value: Prototype
-state_confidence: low
+state_value: invalid
+state_confidence: high
 assertion_vector: ReAgentLive is a novel live-process introspection layer that gives
   AI agents real-time memory and code queries with transactional safety, currently
   prototype-stage for Unreal Engine games, seeking integration into agent-driven game
@@ -13,6 +13,10 @@ evidence_log:
   event_type: state_transition
   state_value: Prototype
   state_confidence: low
+- date: '2026-12-25'
+  event_type: state_transition
+  state_value: invalid
+  state_confidence: high
 root_commit_sha: e9cb3ccce2bf74c572c2b146a17e33955555f107
 license_spdx_id: MIT
 license_baseline_origin: initial
@@ -21,6 +25,8 @@ verdict_history:
   verdict: CANDIDATE
 - date: '2026-11-30'
   verdict: VALIDATED_SHIFT
+- date: '2026-12-25'
+  verdict: CANDIDATE_LOW_CONFIDENCE
 ---
 # AI Agent Live Game Analysis Tool
 
@@ -64,6 +70,7 @@ ReAgentLive is a novel architectural addition (trial writes with automatic resto
 <!-- Свободная рефлексия: контекст, ощущение, аналогии. Читается Claude при следующей переоценке. -->
 
 ## История оценок
+- 2026-12-25 - ШУМ (опровергается): 
 - 2026-11-30 - VALIDATED_SHIFT: карантин пройден (14+ дней), репозиторий активен - promote_candidates
 - 2026-11-16 - CANDIDATE: первая оценка
 
