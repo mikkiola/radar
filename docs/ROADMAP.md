@@ -19,17 +19,10 @@ all four canonical docs (`docs/ARCHITECTURE.md`, `docs/ROADMAP.md`,
 `docs/BACKLOG.md`, `docs/CONSTITUTION.md`) rewritten to the
 Documentation Rules' structure.
 
-`[B-001]` and `[B-004]` are both pulled as the current P1 work pool.
-`[B-001]` (graph rendering) is directly actionable now — a
-verification task (trigger a fresh `pages.yml` run and a
-hard-cache-clear check), no decision required. `[B-004]` (prompt
-injection) is blocked on a dedicated `/spec` session to resolve the
-isolation-vs-risk-acceptance choice before any implementation
-starts — it is not pullable for direct work until that session
-happens. Most of the remaining P2/P3 queue (`[B-005]`, `[B-006]`,
-`[B-010]`–`[B-012]`) is event-triggered — waiting on accumulated data,
-a scheduled cron firing, or a checkpoint being reached — not pullable
-on demand regardless of priority.
+Since 2026-12-25 this Radar is in operation without development: the
+scheduled workflows run, and no backlog item is pulled. `CURRENT_MISSION.md`
+holds the mode and the paused `[B-025]`. A session pulls nothing until the
+Owner selects the next workstream.
 
 ## Dependency chain
 
