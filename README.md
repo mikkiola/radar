@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
 
-A measuring instrument for the agentic/AI market — not a news aggregator, not a GitHub scraper. It's a research platform for accumulating, validating, and evolving structured knowledge about shifts in the AI/MCP/LLM ecosystem: collecting signals from GitHub, HN, and AwesomeLists (Reddit only in the manual `radar_step0.py` run), filtering noise, clustering patterns against external analyst opinions, publishing to Telegram, and rendering an interactive knowledge graph.
+A measuring instrument for the agentic/AI market — not a news aggregator, not a GitHub scraper. It's a research platform for accumulating, validating, and evolving structured knowledge about shifts in the AI/MCP/LLM ecosystem: collecting signals from GitHub, HN, and AwesomeLists, filtering noise, clustering patterns against external analyst opinions, publishing to Telegram, and rendering an interactive knowledge graph.
 
 This is a personal research instrument built for the author's own analysis — not a growth or audience product.
 
@@ -122,9 +122,8 @@ Layer 4 adds external analysts as a separate input to pattern clustering. `patte
 |---|---|---|---|
 | `src/analyze.py` | SHIFT/NOISE evaluation, URL dedup | Haiku | `radar` job, daily |
 | `src/update_assessments.py` | Re-evaluate assessments at least 30 days old | Haiku | manual only, not CI-invoked (`grep -rn update_assessments .github/` prints nothing) |
-| `src/radar_step0.py` | Collect: HN + GitHub (new + hot) + AwesomeLists; its manual `__main__` run also collects Reddit | — | helper module, imported by `analyze.py` |
-| `src/filter.py` | Topic filter (AI / MCP / LLM / automation): `is_relevant()`; traction check: `passes_filter()` | — | helper module; `analyze.py` imports `is_relevant()` only; `passes_filter()` runs in the manual `radar_step0.py` run |
-| `src/scorecard.py` | OpenSSF Scorecard lookup, used by `passes_filter()` | — | helper module, imported by `filter.py`; `passes_filter()` is called only by the manual `radar_step0.py` run, not by the daily run |
+| `src/radar_step0.py` | Collect: HN + GitHub (new + hot) + AwesomeLists | — | helper module, imported by `analyze.py` |
+| `src/filter.py` | Topic filter (AI / MCP / LLM / automation): `is_relevant()` | — | helper module, imported by `analyze.py` |
 | `src/vault_write.py` | Frontmatter/vault-file write helpers | — | helper module, imported by most scripts below |
 | `src/vault_language.py` | Detect assessment/pattern body language | — | helper module, imported by `patterns.py`, `update_assessments.py` |
 | `src/check_frontmatter.py` | Validate frontmatter status/state values before push | — | pre-push guard in `radar`, `confirm_candidate`, `promote_candidates`, `recheck_lifecycle`, `analysts`, `check_models`, `patterns` |
@@ -137,7 +136,6 @@ Layer 4 adds external analysts as a separate input to pattern clustering. `patte
 | `src/telegram_post.py` | Generate post and publish to channel | Sonnet | `publish` job, twice daily |
 | `src/generate_graph.py` | Build `graph.json` from wikilinks | — | `pages` job, on Pages build |
 | `src/generate_indexes.py` | Generate `index.md` for vault sections | — | `pages` job, on Pages build |
-| `src/backfill_frontmatter.py` | One-off frontmatter migration | — | manual only, not CI-invoked |
 
 ---
 

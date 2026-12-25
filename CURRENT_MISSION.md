@@ -36,7 +36,7 @@ Not applicable: operation has no end state. The Owner switches the workstream
 ## OUT OF SCOPE
 - All development, [B-025] included
 - Redesigning the re-check of old assessments ([B-024]/[B-026])
-- Wiring `scorecard.py`, changing the filters, changing the reply parser
+- Adding a Scorecard lookup, changing the filters, changing the reply parser
 - The new Radar (demand and supply search)
 - Any other backlog item, contributor governance, or Product & Business
   Roadmap (O1-O14) work

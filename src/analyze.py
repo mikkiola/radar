@@ -269,32 +269,6 @@ def get_assessed_urls():
     return assessed
 
 
-def read_owner_opinion(filepath):
-    """Читает блок Мнение Ольги из файла оценки. Возвращает текст или None."""
-    try:
-        with open(filepath, "r", encoding="utf-8") as f:
-            content = f.read()
-
-        start_marker = "## Мнение Ольги"
-        end_marker = "## История оценок"
-
-        start = content.find(start_marker)
-        end = content.find(end_marker)
-
-        if start == -1 or end == -1:
-            return None
-
-        block = content[start + len(start_marker):end].strip()
-
-        # Если блок содержит только комментарий-подсказку - пропускаем
-        if not block or block.startswith("<!--"):
-            return None
-
-        return block
-    except Exception:
-        return None
-
-
 STATIC_PREAMBLE = """You are a measurement instrument for the AI and agent market ecosystem.
 Respond in English.
 
