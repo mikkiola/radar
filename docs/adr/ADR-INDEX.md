@@ -38,4 +38,5 @@ re-run after adding or editing an ADR in this session.
 | [ADR-0032](0032-scan-pushed-commits-for-secrets-in-pre-push.md) | Scan the Commits of a Push for Secrets in Radar's pre-push Hook | Accepted | null | null |
 | [ADR-0033](0033-let-a-code-push-through-only-on-an-evidence-pass.md) | Let a Code Push Through Only on an Evidence PASS | Accepted | null | null |
 | [ADR-0034](0034-run-the-adr-citation-check-in-pre-push.md) | Run the ADR Citation Check From ToolTempest in the pre-push Hook | Accepted | null | null |
+| [ADR-0035](0035-stop-scheduled-re-assessment-of-old-assessments.md) | Stop the Scheduled Re-Assessment of Old Assessments | Accepted | null | null |
 

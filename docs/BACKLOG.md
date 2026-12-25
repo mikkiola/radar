@@ -160,6 +160,11 @@ Scope and exact mechanism not yet designed.
 - [ ] Design a coordination mechanism (lock file, sequencing, or
       similar) and implement it.
 
+Update 2026-12-25: `update_assessments.py` no longer runs on a schedule
+(see [B-024], ADR-0035), so the race cannot occur in a scheduled run;
+it stays open for a manual run. Not closed: closing needs the Owner's
+go-ahead.
+
 **Source.** Roadmap_v14, "Следующая очередь" candidates list.
 
 #### [B-013] P2 — Repeat article-pipeline/tooltempest recon post-migration
@@ -545,7 +550,7 @@ assessment body, its age and the Owner opinion, and fetches no fresh
 project data (`grep -n "requests\.\|ghapi\|GH_READ" src/update_assessments.py`
 prints only the Anthropic call at line 140). The lines above describe
 the pre-disable behavior. The `/spec` item stays open and is not
-selected.
+selected (ADR-0035).
 **Source.** Session 2026-09-23, token-spend spike log recon
 (`daily-run.yml` run logs, 09-13 through 09-17).
 
@@ -574,6 +579,10 @@ size is currently unbounded and scales with however long an assessment
 file's `evidence_log`/body has grown by the time it's 30+ days old.
 - [ ] Same `/spec` session as [B-024] — a prompt-size cap here is part
       of the same re-assessment-logic redesign, not a separate fix.
+
+Update 2026-12-25: the script does not run on a schedule (ADR-0035), so
+no scheduled call carries this prompt; the entry stays open and is not
+selected.
 **Source.** Session 2026-09-23, token-spend spike log recon.
 
 #### [B-027] P3 — scripts/install-hooks.sh cannot upgrade already-installed hooks — RESOLVED

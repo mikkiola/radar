@@ -22,7 +22,9 @@ Documentation Rules' structure.
 Since 2026-12-25 this Radar is in operation without development: the
 scheduled workflows run, and no backlog item is pulled. `CURRENT_MISSION.md`
 holds the mode and the paused `[B-025]`. A session pulls nothing until the
-Owner selects the next workstream.
+Owner selects the next workstream. Open security item: `[B-004]` (prompt
+injection), blocked on its own `/spec` session; it stays visible and is not
+selected.
 
 ## Dependency chain
 
