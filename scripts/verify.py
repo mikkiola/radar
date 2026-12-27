@@ -31,7 +31,6 @@ MILESTONES_HEADING_RE = re.compile(r"^##\s+Milestones\b", re.MULTILINE)
 NEXT_HEADING_RE = re.compile(r"^##\s+\S", re.MULTILINE)
 CHECKBOX_LINE_RE = re.compile(r"^\s*(?:-|\d+\.)\s*\[[ xX]\]", re.MULTILINE)
 CHECKBOX_FULL_LINE_RE = re.compile(r"^[ \t]*(?:-|\d+\.)\s*\[[ xX]\](.*)$", re.MULTILINE)
-FIELD_LINE_RE = re.compile(r"^([ \t]*)(verify|done-when):\s*(.*)$")
 
 # Directories that hold project infrastructure, not a pipeline
 # component, and are therefore never SPEC.md/component candidates.
@@ -199,114 +198,6 @@ def validate_inline_spec_structure(spec_path: str) -> dict:
         "well_formed": well_formed,
         "malformed_details": malformed_details,
     }
-
-
-def parse_milestone_fields(spec_path: str) -> list[dict]:
-    """Extracts optional `verify:`/`done-when:` metadata (B-036) from
-    every checkbox line in a SPEC.md, anywhere in the document -- not
-    limited to isolate_milestones_section()'s narrow "## Milestones"-
-    to-next-"##"-heading boundary (that boundary serves classify()'s
-    component-discovery purpose; this is a separate, additive scan and
-    does not share or alter it).
-
-    Field-line contract:
-    - `verify:`/`done-when:` are both optional per milestone.
-    - When present, each sits at a fixed indent of exactly 2 spaces
-      deeper than its own checkbox line's indent, single-line only,
-      taken verbatim after the first colon following the key -- no
-      escaping of embedded colons, backticks, or pipe characters.
-    - Any other indented sub-line under a checkbox that isn't exactly
-      a recognized key at that fixed indent is ordinary descriptive
-      text: skipped, never an error.
-    - A milestone's scanned block ends at the first blank line, the
-      next checkbox line, or a line indented no deeper than the
-      checkbox itself.
-    """
-    text = Path(spec_path).read_text(encoding="utf-8")
-    lines = text.split("\n")
-
-    results = []
-    idx = 0
-    while idx < len(lines):
-        line = lines[idx]
-        cb_match = CHECKBOX_FULL_LINE_RE.match(line)
-        if not cb_match:
-            idx += 1
-            continue
-
-        indent = len(line) - len(line.lstrip(" \t"))
-        description = cb_match.group(1).strip()
-        line_no = idx + 1
-
-        verify = None
-        done_when = None
-        j = idx + 1
-        while j < len(lines):
-            nxt = lines[j]
-            if nxt.strip() == "":
-                break
-            if CHECKBOX_LINE_RE.match(nxt):
-                break
-            nxt_indent = len(nxt) - len(nxt.lstrip(" \t"))
-            if nxt_indent <= indent:
-                break
-            field_match = FIELD_LINE_RE.match(nxt)
-            if field_match and len(field_match.group(1)) == indent + 2:
-                key, value = field_match.group(2), field_match.group(3).strip()
-                if key == "verify" and verify is None:
-                    verify = value
-                elif key == "done-when" and done_when is None:
-                    done_when = value
-            j += 1
-
-        results.append(
-            {
-                "line": line_no,
-                "description": description,
-                "verify": verify,
-                "done_when": done_when,
-            }
-        )
-        idx = j
-
-    return results
-
-
-def check_milestones_boundary_integrity(spec_path: str) -> dict:
-    """Lint backstop for the [B-039] bug class: a milestone-detail
-    section written at the "## " level truncates
-    isolate_milestones_section()'s own output early, silently hiding
-    later checkbox lines from classify()/validate_inline_spec_structure().
-
-    Does NOT scan isolate_milestones_section()'s own output for a "##"
-    heading -- that output can never contain one by construction (the
-    function is defined to stop exactly at the first "## " heading it
-    finds), so a check limited to it would always pass regardless of
-    whether the bug is present. Instead cross-checks the isolated
-    section's checkbox count against a whole-document checkbox count:
-    if more checkboxes exist in the document than the isolated section
-    captured, some are sitting outside the recognized Milestones
-    boundary -- the actual, detectable signature of this bug class.
-    """
-    text = Path(spec_path).read_text(encoding="utf-8")
-    section, _ = isolate_milestones_section(text)
-
-    isolated_count = len(list(CHECKBOX_FULL_LINE_RE.finditer(section))) if section else 0
-    total_count = len(list(CHECKBOX_FULL_LINE_RE.finditer(text)))
-
-    if total_count > isolated_count:
-        return {
-            "status": "VIOLATION",
-            "isolated_count": isolated_count,
-            "total_count": total_count,
-            "detail": (
-                f"{total_count} checkbox line(s) exist in {spec_path}, but "
-                f"isolate_milestones_section() only captured {isolated_count} "
-                f"-- an interior '##' heading (or other boundary issue) is "
-                f"likely truncating the Milestones section early."
-            ),
-        }
-    return {"status": "OK", "isolated_count": isolated_count, "total_count": total_count}
 
 
 def validate_structure(pattern: str, source_file) -> dict:

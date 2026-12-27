@@ -349,7 +349,7 @@ def call_haiku_classification(prompt):
         },
         json={
             "model": MODEL_CONFIG["haiku"],
-            "max_tokens": 1500,
+            "max_tokens": 2000,
             "tools": [CLASSIFICATION_TOOL],
             "tool_choice": {"type": "tool", "name": "submit_classification"},
             "messages": [{

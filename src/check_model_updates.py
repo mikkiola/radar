@@ -59,20 +59,6 @@ Open
         f.write(content)
     return path
 
-def smoke_test(model_id):
-    from anthropic import Anthropic
-    client = Anthropic()
-    try:
-        client.messages.create(
-            model=model_id,
-            thinking={"type": "disabled"},
-            max_tokens=50,
-            messages=[{"role": "user", "content": "ping"}],
-        )
-        return True, None
-    except Exception as e:
-        return False, str(e)
-
 def notify_owner(text):
     if not TELEGRAM_BOT_TOKEN or not TELEGRAM_OWNER_ID:
         print("Telegram не настроен, уведомление пропущено.")

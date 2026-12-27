@@ -146,7 +146,8 @@ STATE: Prototype, Growing, Mature, Maintenance, Declining, Archived или Spam 
             },
             json={
                 "model": MODEL_CONFIG["haiku"],
-                "max_tokens": 400,
+                "thinking": {"type": "disabled"},
+                "max_tokens": 600,
                 "messages": [{"role": "user", "content": prompt}]
             },
             timeout=30
@@ -156,7 +157,7 @@ STATE: Prototype, Growing, Mature, Maintenance, Declining, Archived или Spam 
             print(f"   Ошибка API: {response.status_code}")
             return
 
-        text = response.json()["content"][0]["text"]
+        text = "".join(b["text"] for b in response.json()["content"] if b["type"] == "text")
 
         lines = {}
         for line in text.strip().split("\n"):

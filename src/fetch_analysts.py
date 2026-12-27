@@ -137,11 +137,12 @@ Report text:
 
     response = client.messages.create(
         model=MODEL_CONFIG["haiku"],
-        max_tokens=2000,
+        thinking={"type": "disabled"},
+        max_tokens=2600,
         messages=[{"role": "user", "content": prompt}],
     )
 
-    raw = response.content[0].text.strip()
+    raw = "".join(b.text for b in response.content if b.type == "text").strip()
     if raw.startswith("```"):
         raw = re.sub(r'^```\w*\n?', '', raw)
         raw = re.sub(r'\n?```$', '', raw)
