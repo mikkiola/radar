@@ -337,39 +337,79 @@ Self-check 2 (novelty checklist): это новый протокол? новый
 Вызови submit_classification с результатом."""
 
 
+# The fields that analyze_and_save() reads with result[...]; a reply without one of
+# them is unusable. The other fields of the tool have defaults and are dropped
+# when their type is wrong.
+USED_FIELDS = (
+    "maturity_score", "novelty_score", "state_value",
+    "cross_validation_answer", "cross_validation_confirmed",
+    "novelty_checklist_answer", "novelty_checklist_passes",
+    "what_changes", "reasoning", "if_right", "if_wrong",
+)
+CLASSIFICATION_ATTEMPTS = 2
+
+
+def _matches_schema(value, spec):
+    """Whether a value has the type (and integer range) that the tool schema names."""
+    if spec["type"] == "integer":
+        return type(value) is int and spec["minimum"] <= value <= spec["maximum"]
+    if spec["type"] == "array":
+        return isinstance(value, list) and all(isinstance(item, str) for item in value)
+    return isinstance(value, {"string": str, "boolean": bool}[spec["type"]])
+
+
+def check_classification(tool_input):
+    """Return (reply without unusable optional fields, names of unusable used fields)."""
+    properties = CLASSIFICATION_TOOL["input_schema"]["properties"]
+    if not isinstance(tool_input, dict):
+        return {}, list(USED_FIELDS)
+    result = {
+        key: value for key, value in tool_input.items()
+        if key not in properties or _matches_schema(value, properties[key])
+    }
+    return result, [key for key in USED_FIELDS if key not in result]
+
+
 def call_haiku_classification(prompt):
     static_part = prompt[:len(STATIC_PREAMBLE)]
     variable_part = prompt[len(STATIC_PREAMBLE):]
-    response = requests.post(
-        "https://api.anthropic.com/v1/messages",
-        headers={
-            "x-api-key": ANTHROPIC_API_KEY.strip(),
-            "anthropic-version": "2023-06-01",
-            "content-type": "application/json",
-        },
-        json={
-            "model": MODEL_CONFIG["haiku"],
-            "max_tokens": 2000,
-            "tools": [CLASSIFICATION_TOOL],
-            "tool_choice": {"type": "tool", "name": "submit_classification"},
-            "messages": [{
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": static_part, "cache_control": {"type": "ephemeral"}},
-                    {"type": "text", "text": variable_part},
-                ],
-            }],
-        },
-        timeout=30,
-    )
-    if response.status_code != 200:
-        raise RuntimeError(f"{response.status_code} - {response.text[:300]}")
+    problem = ""
+    for _ in range(CLASSIFICATION_ATTEMPTS):
+        response = requests.post(
+            "https://api.anthropic.com/v1/messages",
+            headers={
+                "x-api-key": ANTHROPIC_API_KEY.strip(),
+                "anthropic-version": "2023-06-01",
+                "content-type": "application/json",
+            },
+            json={
+                "model": MODEL_CONFIG["haiku"],
+                "max_tokens": 4000,
+                "tools": [CLASSIFICATION_TOOL],
+                "tool_choice": {"type": "tool", "name": "submit_classification"},
+                "messages": [{
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": static_part, "cache_control": {"type": "ephemeral"}},
+                        {"type": "text", "text": variable_part},
+                    ],
+                }],
+            },
+            timeout=30,
+        )
+        if response.status_code != 200:
+            raise RuntimeError(f"{response.status_code} - {response.text[:300]}")
 
-    body = response.json()
-    for block in body.get("content", []):
-        if block.get("type") == "tool_use" and block.get("name") == "submit_classification":
-            return block["input"]
-    raise RuntimeError(f"tool_use блок submit_classification не найден в ответе: {body}")
+        body = response.json()
+        tool_input = next((
+            block.get("input") for block in body.get("content", [])
+            if block.get("type") == "tool_use" and block.get("name") == "submit_classification"
+        ), None)
+        result, unusable = check_classification(tool_input)
+        if not unusable:
+            return result
+        problem = f"stop_reason={body.get('stop_reason')}, unusable fields: {', '.join(unusable)}"
+    raise RuntimeError(f"unusable submit_classification reply after {CLASSIFICATION_ATTEMPTS} attempts: {problem}")
 
 
 def build_connections_block(connections_raw, patterns, assessments):

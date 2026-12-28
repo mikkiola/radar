@@ -189,6 +189,9 @@ def validate_claim(claim, issue_date):
     """Проверить claim перед записью в vault.
     Вернуть (нормализованный claim, None) если валиден, иначе (None, причина отказа).
     """
+    if not isinstance(claim, dict):
+        return None, "claim не является объектом"
+
     thesis = claim.get("thesis")
     thesis = thesis.strip() if isinstance(thesis, str) else ""
     if not thesis:
