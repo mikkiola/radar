@@ -57,3 +57,10 @@ def test_recheck_reads_the_text_block_after_a_thinking_block(monkeypatch, tmp_pa
 
     assert written
     assert sent["thinking"] == {"type": "disabled"}
+
+
+def test_claims_that_are_not_objects_are_dropped():
+    valid, dropped = fetch_analysts.filter_valid_claims(["a claim as text", None], "2026-12-01")
+
+    assert valid == []
+    assert len(dropped) == 2
