@@ -1,5 +1,5 @@
 ---
-status: CANDIDATE
+status: VALIDATED_SHIFT
 maturity_score: 2
 novelty_score: 4
 state_value: Growing
@@ -19,6 +19,8 @@ license_baseline_origin: initial
 verdict_history:
 - date: '2026-12-14'
   verdict: CANDIDATE
+- date: '2026-12-28'
+  verdict: VALIDATED_SHIFT
 ---
 # Multi-persona AI agent team orchestrator
 
@@ -62,6 +64,7 @@ The ecosystem gains a reusable orchestration layer that decouples persona lifecy
 <!-- Свободная рефлексия: контекст, ощущение, аналогии. Читается Claude при следующей переоценке. -->
 
 ## История оценок
+- 2026-12-28 - VALIDATED_SHIFT: карантин пройден (14+ дней), репозиторий активен - promote_candidates
 - 2026-12-14 - CANDIDATE: первая оценка
 
 ## Связи
