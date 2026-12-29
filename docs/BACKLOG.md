@@ -197,21 +197,10 @@ original DocOps-merge task's own recommendation.
 
 ### P3
 
-- [ ] [B-003] Confirm each GitHub Actions cron schedule actually fires
-      as designed. Updated 2026-08-27: of the 6 workflows with an
-      actual cron trigger, 4 are now confirmed firing on schedule —
-      `daily-run.yml`, `publish.yml`, `security.yml`, `lint-vault.yml`
-      (all `success` except one `daily-run.yml` failure, root-caused
-      and fixed the same day — see this session's `fix(auth)` commit).
-      `weekly-patterns.yml` (`Thu 22:00 UTC`) and `monthly-lifecycle.yml`
-      (1st of month, `17:00 UTC`) remain unconfirmed — neither has
-      reached its next scheduled occurrence yet. `confirm-candidate.yml`
-      was miscounted in this entry's original text: it is
-      `workflow_dispatch`-only, has no cron trigger, and will never
-      "confirm by firing on its own" — dropped from this item's scope.
-      `pages.yml`/`test.yml` remain push-triggered, already confirmed.
-      Remaining passive: waits on the next Thursday and next
-      month-start respectively, not further work.
+- [x] [B-003] Confirm each GitHub Actions cron schedule actually fires
+      as designed. Closed 2026-12-29: the GitHub run history shows scheduled
+      runs of all 6 workflows that have a cron trigger. `confirm-candidate.yml`
+      is `workflow_dispatch`-only and outside this item.
 - [ ] [B-005] less-tokens / README-fetch+llm-tldr compression — blocked,
       the content this would compress doesn't exist in the pipeline
       yet.
@@ -496,10 +485,10 @@ reconciliation.
 
 #### [B-023] P2 — patterns_list included in every Haiku prompt with no truncation, will grow unboundedly
 Found: 2026-09-23, prompt-caching implementation session (`src/analyze.py`).
-`patterns_list` (`build_prompt()` call site, `src/analyze.py:467`) lists every
+`patterns_list` (built in `analyze_and_save()`, `src/analyze.py`) lists every
 existing pattern filename with no cap, embedded in full in every one of the
-up to 10 per-run Haiku calls. Unlike `assessments_list`'s `[-20:]` cap (line
-468), there is no equivalent limit here — as the pattern corpus grows, this
+up to 10 per-run Haiku calls. Unlike `assessments_list`'s `[-20:]` cap,
+there is no equivalent limit here — as the pattern corpus grows, this
 block's token cost grows unboundedly per call. Distinct mechanism from
 `[B-005]` (README-fetch+LLM-tldr compression) — not merged into it.
 - [ ] Decide and implement a cap/truncation strategy for `patterns_list`
@@ -554,19 +543,19 @@ selected (ADR-0035).
 **Source.** Session 2026-09-23, token-spend spike log recon
 (`daily-run.yml` run logs, 09-13 through 09-17).
 
-#### [B-025] P2 — No usage/token logging at any of the 7 Anthropic API call sites
+#### [B-025] P2 — No usage/token logging at any of the 6 Anthropic API call sites
 Found: 2026-09-23, same investigation session.
-None of the 6 files with the 7 Anthropic API call sites (`analyze.py`,
+None of the 5 files with the 6 Anthropic API call sites (`analyze.py`,
 `update_assessments.py`, `patterns.py` x2, `fetch_analysts.py`,
-`check_model_updates.py`, `telegram_post.py`) read or log the `usage`
+`telegram_post.py`) read or log the `usage`
 field (`input_tokens`/`output_tokens`) from the API response. Per-call
 token cost is currently unobservable from any pipeline log — all cost
 analysis has to go through the Anthropic console instead.
-- [ ] Add usage logging (print or structured log) at each of the 7
+- [ ] Add usage logging (print or structured log) at each of the 6
       call sites. Assessed as low-effort/routine by the architect
       chat, not verified against actual implementation complexity —
       flag if adding usage logging touches shared code paths across
-      all 7 call sites in a way that turns out non-trivial.
+      all 6 call sites in a way that turns out non-trivial.
 **Source.** Session 2026-09-23, token-spend spike log recon.
 
 #### [B-026] P1 — update_assessments.py has no prompt truncation cap

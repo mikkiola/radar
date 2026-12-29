@@ -126,12 +126,12 @@ Layer 4 adds external analysts as a separate input to pattern clustering. `patte
 | `src/filter.py` | Topic filter (AI / MCP / LLM / automation): `is_relevant()` | — | helper module, imported by `analyze.py` |
 | `src/vault_write.py` | Frontmatter/vault-file write helpers | — | helper module, imported by most scripts below |
 | `src/vault_language.py` | Detect assessment/pattern body language | — | helper module, imported by `patterns.py`, `update_assessments.py` |
-| `src/check_frontmatter.py` | Validate frontmatter status/state values before push | — | pre-push guard in `radar`, `confirm_candidate`, `promote_candidates`, `recheck_lifecycle`, `analysts`, `check_models`, `patterns` |
+| `src/check_frontmatter.py` | Validate frontmatter status/state values before push; `analyze.py` also uses it to remove a new file that the gate would refuse | — | pre-push guard in `radar`, `confirm_candidate`, `promote_candidates`, `recheck_lifecycle`, `publish`, `analysts`, `check_models`, `patterns` |
 | `src/confirm_candidate.py` | Human-in-the-loop confirm/reject of a `CANDIDATE_LOW_CONFIDENCE` repo | — | `confirm_candidate` job, on demand (`$CONFIRM_REPO`) |
 | `src/promote_candidates.py` | Promote quarantined candidates after 14 days | — | `promote_candidates` job, daily |
 | `src/recheck_lifecycle.py` | Re-check `VALIDATED_SHIFT` lifecycle (frozen 6mo / releases stopped 12mo) | — | `recheck_lifecycle` job in `monthly-lifecycle.yml`, and on manual dispatch of `daily-run.yml` with `lifecycle_only` |
 | `src/fetch_analysts.py` | Parse external analysts, extract claims, save to `04_Analysts/` | Haiku | `analysts` job, every Friday |
-| `src/check_model_updates.py` | Check for new Claude model releases vs `model_config.json` | — | `check_models` job, every Friday |
+| `src/check_model_updates.py` | Check for a newer Claude Sonnet release than `model_config.json` names | — | `check_models` job, every Friday |
 | `src/patterns.py` | Clustering + archiving + falsification + external analyst input | Sonnet | `patterns` job, every Friday |
 | `src/telegram_post.py` | Generate post and publish to channel | Sonnet | `publish` job, twice daily |
 | `src/generate_graph.py` | Build `graph.json` from wikilinks | — | `pages` job, on Pages build |
@@ -180,7 +180,6 @@ Stored as GitHub Actions repository secrets (Settings → Secrets and variables 
 
 ```
 vault branch/
-├── 00_Inbox/           new projects for manual review
 ├── 01_Assessments/     SHIFT assessments (created by analyze.py)
 ├── 02_Patterns/        active patterns (created by patterns.py)
 ├── 03_Archive/         dormant and refuted patterns

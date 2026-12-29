@@ -18,7 +18,7 @@ goal is selected.
 
 ## CURRENT STEP
 Keep the scheduled workflows running. The [B-025] workstream (usage/token
-logging at the 7 Anthropic API call sites) is paused, not deleted, because it is
+logging at the 6 Anthropic API call sites) is paused, not deleted, because it is
 development. The daily run no longer re-checks old assessments:
 `src/update_assessments.py` is not invoked by any workflow
 (`grep -rn update_assessments .github/` prints nothing; see `docs/BACKLOG.md`
@@ -32,6 +32,8 @@ Not applicable: operation has no end state. The Owner switches the workstream
 - Keeping the existing scheduled workflows running
 - Fixing a failure that stops one of them from running
 - The pre-push secret scan, authorized by the Owner on 2026-11-18
+- The model changes that the Owner asked for on 2026-12-27 (Haiku 5.5) and
+  2026-12-29 (Sonnet 5.6, no model names in the Constitution)
 
 ## OUT OF SCOPE
 - All development, [B-025] included
