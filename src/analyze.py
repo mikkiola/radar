@@ -527,12 +527,14 @@ def assess_project(title, desc, url, today, patterns, assessments, patterns_list
 
     name_en = result.get("name_en", title[:50])
     safe_name = name_en.replace(" ", "_").replace("/", "-")[:50]
+    # A URL already in the vault was skipped before the model call, so a file
+    # with this name belongs to another project.
     filename = f"{safe_name} {today}.md"
+    number = 1
+    while os.path.exists(os.path.join(ASSESSMENTS_PATH, filename)):
+        number += 1
+        filename = f"{safe_name}_{number} {today}.md"
     filepath = os.path.join(ASSESSMENTS_PATH, filename)
-
-    if os.path.exists(filepath):
-        print(f"   Пропускаем (файл существует): {filename}")
-        return
 
     connections_block = build_connections_block(result.get("connections", []), patterns, assessments)
     confidence = confidence_label(status)
@@ -608,6 +610,8 @@ def analyze_and_save(projects):
             failed += 1
             print(f"   Ошибка оценки {title}: {type(e).__name__}: {e}")
         remove_unpublishable(set(os.listdir(ASSESSMENTS_PATH)) - before)
+        if url and set(os.listdir(ASSESSMENTS_PATH)) - before:
+            assessed_urls.add(url)
 
     # One failure skips one project; when all fail there is nothing to publish
     # and the run must not look successful.
