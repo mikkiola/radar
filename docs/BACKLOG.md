@@ -761,3 +761,15 @@ draft is not affected: `main` has no ADR-0027 (its sequence goes from 0026 to
 `git log`, `git show` and `git diff` on 2026-12-23. The HIGH and the result NO
 are the earlier code-reviewer's claim as the commit message records it, not
 verified here. No external AI contributed.
+
+---
+
+#### [B-037] P2 — A `CANDIDATE` outside GitHub never leaves quarantine
+Found: 2026-12-29, external review of the daily-run fix.
+`src/promote_candidates.py` needs an `owner/repo` from the repository URL and
+skips a file whose URL is not on GitHub. `src/confirm_candidate.py` accepts only
+`CANDIDATE_LOW_CONFIDENCE`. So such an assessment stays `CANDIDATE` and is never
+published. Before the fix, a project outside GitHub that passed the threshold
+stopped the daily run with a `KeyError`.
+- [ ] Owner decision: send such assessments to manual confirmation, or leave
+      them unpublished.
