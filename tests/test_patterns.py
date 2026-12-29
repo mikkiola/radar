@@ -336,7 +336,7 @@ def test_falsify_missing_reasoning_does_not_modify_pattern(tmp_path, monkeypatch
     pattern_path.write_text(pattern_content, encoding="utf-8")
 
     response = SimpleNamespace(
-        content=[SimpleNamespace(text='{"verdict": "ОПРОВЕРГНУТ"}')],
+        content=[SimpleNamespace(type="text", text='{"verdict": "ОПРОВЕРГНУТ"}')],
         stop_reason="end_turn",
     )
     monkeypatch.setattr(
