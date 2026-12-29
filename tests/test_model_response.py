@@ -7,6 +7,8 @@ the whole max_tokens limit stays available for the answer.
 import json
 from types import SimpleNamespace
 
+import pytest
+
 import fetch_analysts
 import update_assessments
 import vault_write
@@ -64,3 +66,16 @@ def test_claims_that_are_not_objects_are_dropped():
 
     assert valid == []
     assert len(dropped) == 2
+
+
+@pytest.mark.parametrize("evidence", [42, True, {"a": 1}])
+def test_a_claim_with_unusable_evidence_does_not_stop_the_others(evidence):
+    good = {
+        "thesis": "Agent use grows", "confidence": "high",
+        "evidence": ["Gartner 2026: 40%"], "verification_horizon": "2027-06-01",
+    }
+
+    valid, dropped = fetch_analysts.filter_valid_claims([dict(good, evidence=evidence), good], "2026-12-01")
+
+    assert len(valid) == 1
+    assert len(dropped) == 1

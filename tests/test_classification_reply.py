@@ -10,6 +10,8 @@ from types import SimpleNamespace
 import pytest
 
 import analyze
+import check_frontmatter
+import vault_write
 
 GOOD = {
     "name_en": "Agent Trace Tool",
@@ -70,6 +72,7 @@ def test_an_incomplete_reply_is_asked_once_more(monkeypatch):
     ("novelty_score", True),
     ("cross_validation_confirmed", "false"),
     ("what_changes", 3),
+    ("state_value", "Active"),
 ])
 def test_a_field_of_the_wrong_type_is_refused(monkeypatch, key, value):
     bad = dict(GOOD, **{key: value})
@@ -116,3 +119,89 @@ def test_the_run_goes_on_after_a_project_with_an_unusable_reply(monkeypatch, tmp
     out = capsys.readouterr().out
     assert "first" in out and "if_right" in out
     assert "ШУМ (novelty=1) - Agent Trace Tool" in out
+
+
+HACKER_NEWS = {"title": "hn", "description": "d", "url": "https://example.com/post"}
+SHIFT = dict(GOOD, novelty_score=5, cross_validation_confirmed=True, novelty_checklist_passes=True)
+
+
+def assessment_run(monkeypatch, tmp_path, *replies):
+    serve(monkeypatch, *replies)
+    monkeypatch.setattr(analyze, "ASSESSMENTS_PATH", str(tmp_path))
+    monkeypatch.setattr(analyze, "get_existing_patterns", lambda: [])
+    monkeypatch.setattr(analyze, "get_existing_assessments", lambda: [])
+    monkeypatch.setattr(analyze, "get_assessed_urls", lambda: set())
+
+
+def second_project():
+    return {"title": "second", "description": "d", "url": "https://example.com/2"}
+
+
+def names(tmp_path):
+    return sorted(path.name.rsplit(" ", 1)[0] for path in tmp_path.iterdir())
+
+
+def test_a_project_outside_github_gets_an_assessment(monkeypatch, tmp_path):
+    assessment_run(monkeypatch, tmp_path, reply(SHIFT), reply(dict(SHIFT, name_en="Second Tool")))
+
+    analyze.analyze_and_save([HACKER_NEWS, second_project()])
+
+    assert names(tmp_path) == ["Agent_Trace_Tool", "Second_Tool"]
+    assert check_frontmatter.validate_paths(str(path) for path in tmp_path.iterdir()) == {}
+
+
+def test_an_error_in_one_project_does_not_stop_the_next(monkeypatch, tmp_path, capsys):
+    assessment_run(monkeypatch, tmp_path, reply(SHIFT), reply(dict(SHIFT, name_en="Second Tool")))
+    build = analyze.build_body_template
+
+    def fail_first(**kwargs):
+        if kwargs["name_en"] == "Agent Trace Tool":
+            raise ValueError("boom")
+        return build(**kwargs)
+
+    monkeypatch.setattr(analyze, "build_body_template", fail_first)
+
+    analyze.analyze_and_save([HACKER_NEWS, second_project()])
+
+    assert names(tmp_path) == ["Second_Tool"]
+    assert "boom" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("broken", [
+    "no frontmatter",
+    "---\nstatus: WRONG\n---\n",
+    "---\nstatus: CANDIDATE\n",
+])
+def test_a_new_file_that_would_block_the_vault_push_is_removed(monkeypatch, tmp_path, broken):
+    assessment_run(monkeypatch, tmp_path, reply(SHIFT), reply(dict(SHIFT, name_en="Second Tool")))
+    write = vault_write.write_verdict_entry
+
+    def write_first_broken(filepath, *args, **kwargs):
+        if "Agent_Trace_Tool" in filepath:
+            with open(filepath, "w", encoding="utf-8") as f:
+                f.write(broken)
+            return True
+        return write(filepath, *args, **kwargs)
+
+    monkeypatch.setattr(vault_write, "write_verdict_entry", write_first_broken)
+
+    analyze.analyze_and_save([HACKER_NEWS, second_project()])
+
+    assert names(tmp_path) == ["Second_Tool"]
+
+
+def test_text_that_cannot_be_encoded_leaves_no_partial_file(monkeypatch, tmp_path):
+    bad = dict(SHIFT, reasoning="x\ud800")
+    assessment_run(monkeypatch, tmp_path, reply(bad), reply(dict(SHIFT, name_en="Second Tool")))
+
+    analyze.analyze_and_save([HACKER_NEWS, second_project()])
+
+    assert names(tmp_path) == ["Second_Tool"]
+
+
+def test_a_run_where_every_project_fails_is_not_reported_as_success(monkeypatch, tmp_path):
+    bad = reply(without("if_right"))
+    assessment_run(monkeypatch, tmp_path, bad, bad, bad, bad)
+
+    with pytest.raises(RuntimeError, match="2"):
+        analyze.analyze_and_save([HACKER_NEWS, second_project()])
