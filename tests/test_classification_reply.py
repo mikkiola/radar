@@ -205,3 +205,23 @@ def test_a_run_where_every_project_fails_is_not_reported_as_success(monkeypatch,
 
     with pytest.raises(RuntimeError, match="2"):
         analyze.analyze_and_save([HACKER_NEWS, second_project()])
+
+
+def test_two_projects_with_the_same_name_both_get_a_file(monkeypatch, tmp_path):
+    assessment_run(monkeypatch, tmp_path, reply(SHIFT), reply(SHIFT))
+
+    analyze.analyze_and_save([HACKER_NEWS, second_project()])
+
+    urls = {line.split("**Репозиторий:**", 1)[1].strip()
+            for path in tmp_path.iterdir()
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.startswith("**Репозиторий:**")}
+    assert urls == {HACKER_NEWS["url"], second_project()["url"]}
+
+
+def test_a_url_listed_twice_is_assessed_once(monkeypatch, tmp_path):
+    assessment_run(monkeypatch, tmp_path, reply(SHIFT), reply(SHIFT))
+
+    analyze.analyze_and_save([HACKER_NEWS, dict(HACKER_NEWS)])
+
+    assert names(tmp_path) == ["Agent_Trace_Tool"]
