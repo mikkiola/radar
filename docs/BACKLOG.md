@@ -722,30 +722,21 @@ a rollback that itself failed, which the original wording also reported as resto
 runs them under each bash that the suite finds; the full suite passed 280 of 280 on `b48fa90`.
 **Source.** Second review pass of the B-027 fix, 2026-12-23. No external AI contributed.
 
-#### [B-036] P2 — Unpublished Phase 6 vault-pipeline work sits on a local branch and its IDs clash with main
+#### [B-036] P2 — Unpublished Phase 6 vault-pipeline work on a local branch whose IDs clashed with main — RESOLVED
 Found: 2026-12-23, while numbering B-035.
-The local branch `wip/vault-pipeline-20261112` is one snapshot commit
-(`21cf1a3`, 2026-11-12, on `7e66e19`), never pushed and 41 commits behind
-`main`. It holds the Phase 6 vault-pipeline work: 34 files, among them the new
-`src/vault_pipeline.py`, `docs/VAULT_PIPELINE.md` and a draft
-`docs/adr/0027-vault-pipeline-write-safety.md`, plus changed writers and
-workflows (25 of the 34 files exist in `main` and differ from the branch's versions).
-Its commit message says the branch must not be published or merged before a
-passing review, and records a code-reviewer result NO (HIGH: the Thursday 22:00
-UTC scheduled writers can collide). No file on `main` mentioned the branch
-before this entry. The branch has entries `[B-034]`, `[B-035]` and `[B-036]` of
-its own, different from the entries of the same IDs in `main`. Interpretation:
-BL-1 binds the IDs that are in `main`; the branch entries were never in `main`,
-so they take the next free IDs when the branch is rebased onto `main`. The ADR
-draft is not affected: `main` has no ADR-0027 (its sequence goes from 0026 to
-0029), and DR-2 forbids renumbering, so the draft keeps its number.
-- [ ] Owner decision: continue this work stream (rebase, review, publish) or
-      abandon it. It is a project-direction decision, not an agent decision.
-- [ ] If continued: rebase onto `main`, give the branch's three entries the
-      next free IDs at that time, keep the ADR number unless `main` has taken
-      it by then (DR-2: list the numbers in `origin/main`, every local branch
-      and every worktree before you assign one), and pass `code-reviewer`
-      before any publication.
+The local branch `wip/vault-pipeline-20261112` was one snapshot commit
+(`21cf1a3`, 2026-11-12, on `7e66e19`), never pushed. It held the Phase 6
+vault-pipeline work: 34 files, among them `src/vault_pipeline.py`,
+`docs/VAULT_PIPELINE.md` and a draft
+`docs/adr/0027-vault-pipeline-write-safety.md`. Its commit message recorded a
+code-reviewer result NO (HIGH: the Thursday 22:00 UTC scheduled writers can
+collide).
+**Resolution, 2026-12-29.** The Owner asked in the project thread to delete
+everything extra, this work included. The branch is deleted
+(`git branch --list 'wip/*'` on the Owner's machine prints nothing). A local
+backup bundle on that machine holds the commit
+(`git bundle list-heads <bundle>` lists it). The draft used ADR number 0027: do
+not assign that number again (DR-2).
 **Source.** The snapshot commit message and tree of the branch, read with
 `git log`, `git show` and `git diff` on 2026-12-23. The HIGH and the result NO
 are the earlier code-reviewer's claim as the commit message records it, not
