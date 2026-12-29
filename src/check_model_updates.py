@@ -15,8 +15,13 @@ def load_config():
     with open(CONFIG_PATH) as f:
         return json.load(f)
 
+def model_version(model_id):
+    return tuple(int(part) for part in model_id.split("-")[2:])
+
 def fetch_known_sonnet_ids(html_text):
-    return sorted(set(re.findall(r"claude-sonnet-\d+", html_text)))
+    # A minor version has at most two digits; a longer number is a release date.
+    ids = re.findall(r"claude-sonnet-\d+(?:-\d{1,2}(?!\d))?", html_text)
+    return sorted(set(ids), key=model_version)
 
 def check_for_update():
     config = load_config()
@@ -27,7 +32,7 @@ def check_for_update():
         print("Список моделей не найден на странице - формат мог измениться.")
         return None
     latest = ids_found[-1]
-    if latest != current:
+    if model_version(latest) > model_version(current):
         return {"current": current, "latest": latest}
     return None
 

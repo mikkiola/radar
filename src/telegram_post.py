@@ -160,12 +160,15 @@ def generate_post(assessment_content, human_correction=None):
     print("Генерирую пост через Claude Sonnet...")
     response = client.messages.create(
         model=MODEL_CONFIG["sonnet"],
-        thinking={"type": "disabled"},
-        max_tokens=1000,
+        output_config={"effort": "low"},
+        max_tokens=4000,
         system=SYSTEM_PROMPT,
         messages=[{"role": "user", "content": user_prompt}],
     )
-    post_text = response.content[0].text.strip()
+    post_text = "".join(block.text for block in response.content if block.type == "text").strip()
+    # A refused or cut-off reply must not reach the public channel.
+    if response.stop_reason != "end_turn" or not post_text:
+        raise RuntimeError(f"Пост не сгенерирован: stop_reason={response.stop_reason}")
     print(f"Пост сгенерирован ({len(post_text)} знаков)")
     return post_text
 

@@ -77,7 +77,7 @@ Universal rules WR-7 to WR-10. In addition:
 | Diagnostic endpoints | Before you use a new endpoint that can return secret values, read what its `masked` or `protected` flag hides. After a leak through an API call, rotate every secret that the call can reach. |
 | Code | Check the real path before a write. Declare Python functions before the `if __name__ == "__main__"` block. Use only hyphens, no em or en dashes, inside Python strings. Use `sed` on macOS with an explicit empty backup argument. Diagnose a gitlink without a `.gitmodules` entry with `git ls-files`. |
 | CI | Review a CI config like code. Do not mark a CI variable Protected when its branch is not protected. Run `python3 -m py_compile` after every Python change, and `yaml.safe_load` on a workflow file before you commit it. |
-| Model calls | Every programmatic Sonnet call sets `thinking` to `disabled` and sets no `temperature`, `top_p`, or `top_k`. A clustering call over 20 files sets `max_tokens` to at least 5200. |
+| Model calls | No programmatic model call sets `temperature`, `top_p`, or `top_k`. A clustering call over 20 files sets `max_tokens` to at least 5200. |
 | Vault writes | Edit assessment and pattern files in place, never wholesale, and check `os.path.exists(filepath)` first. `README.md` and `LICENSE` MAY be rewritten wholesale. |
 | Model IDs | `src/99_System/model_config.json` is the one source of model IDs. Never hardcode a model ID in a script. Update it by hand only, after a smoke test and a breaking-changes check. |
 | Assessment fields | Write `status` only through `write_verdict_entry()` in `vault_write.py`. Record a disagreement with the model's verdict only in `## Правка человека`; never edit the model's original fields in place to reflect a human override. The `Модель:` / `Промпт версия:` block belongs only in `02_Patterns/` output, never in `telegram_post.py`. |
@@ -125,11 +125,10 @@ Universal rule RV-1. In addition:
 
 Universal rule SP-2. In addition:
 
-- A Claude Code session that touches code runs only on Sonnet, under the
-  existing Pro subscription login. Never Opus, Fable, Mythos, or a direct
-  `ANTHROPIC_API_KEY`. Confirm the model and the login before the session
-  starts. Scripts in this repository that use their own `ANTHROPIC_API_KEY`
-  are not covered.
+- A Claude Code session that touches code runs under the existing Pro
+  subscription login, never a direct `ANTHROPIC_API_KEY`. Confirm the login
+  before the session starts. Scripts in this repository that use their own
+  `ANTHROPIC_API_KEY` are not covered.
 - Before implementation, verify `SPEC.md` against the real code.
 
 ## 13. `SPEC.md`'s status

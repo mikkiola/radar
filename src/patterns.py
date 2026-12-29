@@ -352,6 +352,11 @@ def split_recent_assessments(assessments, days):
     return recent, older
 
 
+def reply_text(response):
+    """Text of a reply; a reply can start with a thinking block or hold none."""
+    return "".join(block.text for block in response.content if block.type == "text")
+
+
 def cluster_with_sonnet(assessments, existing_patterns, analysts=None):
     if analysts is None:
         analysts = []
@@ -433,12 +438,12 @@ Respond ONLY in JSON, no preamble, no markdown backticks:
 
     response = client.messages.create(
         model=MODEL_CONFIG["sonnet"],
-        thinking={"type": "disabled"},
-        max_tokens=5200,
+        output_config={"effort": "low"},
+        max_tokens=16000,
         messages=[{"role": "user", "content": prompt}],
     )
 
-    raw = response.content[0].text
+    raw = reply_text(response)
     stop_reason = response.stop_reason
     try:
         return parse_llm_json(raw, stop_reason)
@@ -722,12 +727,12 @@ Respond in JSON only:
 
     response = client.messages.create(
         model=MODEL_CONFIG["sonnet"],
-        thinking={"type": "disabled"},
-        max_tokens=500,
+        output_config={"effort": "low"},
+        max_tokens=4000,
         messages=[{"role": "user", "content": prompt}],
     )
 
-    raw = response.content[0].text
+    raw = reply_text(response)
     stop_reason = response.stop_reason
     try:
         result = parse_llm_json(raw, stop_reason)
