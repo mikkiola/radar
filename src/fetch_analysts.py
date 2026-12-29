@@ -200,6 +200,8 @@ def validate_claim(claim, issue_date):
     evidence = claim.get("evidence") or []
     if isinstance(evidence, str):
         evidence = [evidence]
+    if not isinstance(evidence, list):
+        return None, "доказательства не являются списком"
     evidence = [e for e in evidence if isinstance(e, str) and e.strip()]
     if not evidence:
         return None, "нет доказательств"

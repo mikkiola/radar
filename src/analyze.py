@@ -9,6 +9,7 @@ from datetime import date
 from ghapi.core import GhApi
 
 import vault_write
+import check_frontmatter
 
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY")
 GITHUB_TOKEN = os.environ.get("GH_READ_TOKEN")
@@ -350,7 +351,9 @@ CLASSIFICATION_ATTEMPTS = 2
 
 
 def _matches_schema(value, spec):
-    """Whether a value has the type (and integer range) that the tool schema names."""
+    """Whether a value has the type, integer range and enum that the tool schema names."""
+    if "enum" in spec and value not in spec["enum"]:
+        return False
     if spec["type"] == "integer":
         return type(value) is int and spec["minimum"] <= value <= spec["maximum"]
     if spec["type"] == "array":
@@ -481,6 +484,97 @@ def build_body_template(name_en, today, url, confidence, source_file, source_loc
 {connections_block}"""
 
 
+def remove_unpublishable(filenames):
+    """Delete new assessment files that the frontmatter gate would refuse.
+
+    The gate runs on the whole folder, so one such file would block the push of
+    every assessment of the run.
+    """
+    for filename in filenames:
+        path = os.path.join(ASSESSMENTS_PATH, filename)
+        try:
+            error = check_frontmatter.validate_file(path)
+        except Exception as e:
+            error = f"{type(e).__name__}: {e}"
+        if error:
+            os.remove(path)
+            print(f"   Удалён непригодный файл {filename}: {error}")
+
+
+def assess_project(title, desc, url, today, patterns, assessments, patterns_list, assessments_list):
+    """Classify one project and write its assessment file."""
+    owner, repo = parse_github_owner_repo(url)
+    signal = fetch_repo_signal(owner, repo) if owner and repo else {
+        "readme": "", "manifest_name": "", "manifest_content": "", "root_files": [], "root_commit_sha": None,
+        "license_spdx_id": None,
+    }
+
+    prompt = build_prompt(title, desc, url, signal, patterns_list, assessments_list)
+
+    result = call_haiku_classification(prompt)
+
+    novelty_score = result["novelty_score"]
+    maturity_score = result["maturity_score"]
+    state_value = result["state_value"]
+    cross_validation_confirmed = result["cross_validation_confirmed"]
+    novelty_checklist_passes = result["novelty_checklist_passes"]
+
+    verdict = compute_status(novelty_score, cross_validation_confirmed, novelty_checklist_passes)
+    if verdict is None:
+        print(f"   ШУМ (novelty={novelty_score}) - {result.get('name_en', title)[:40]} - пропускаем")
+        return
+    status = apply_quarantine_gate(verdict)
+
+    name_en = result.get("name_en", title[:50])
+    safe_name = name_en.replace(" ", "_").replace("/", "-")[:50]
+    filename = f"{safe_name} {today}.md"
+    filepath = os.path.join(ASSESSMENTS_PATH, filename)
+
+    if os.path.exists(filepath):
+        print(f"   Пропускаем (файл существует): {filename}")
+        return
+
+    connections_block = build_connections_block(result.get("connections", []), patterns, assessments)
+    confidence = confidence_label(status)
+
+    body_template = build_body_template(
+        name_en=name_en, today=today, url=url, confidence=confidence,
+        source_file=result.get("source_file", "").strip(),
+        source_location=result.get("source_location", "").strip(),
+        source_quote=result.get("source_quote", "").strip(),
+        what_changes=result["what_changes"], reasoning=result["reasoning"],
+        maturity_score=maturity_score, novelty_score=novelty_score,
+        cross_validation_answer=result["cross_validation_answer"],
+        cross_validation_confirmed=cross_validation_confirmed,
+        novelty_checklist_answer=result["novelty_checklist_answer"],
+        novelty_checklist_passes=novelty_checklist_passes,
+        if_right=result["if_right"], if_wrong=result["if_wrong"],
+        connections_block=connections_block,
+    )
+
+    extra_frontmatter = {
+        "maturity_score": maturity_score,
+        "novelty_score": novelty_score,
+        "assertion_vector": result.get("assertion_vector"),
+        "evidence_log": [],
+        "root_commit_sha": signal["root_commit_sha"],
+        "license_spdx_id": signal["license_spdx_id"],
+        "license_baseline_origin": "initial",
+    }
+    narrative_line = f"- {today} - {status}: первая оценка"
+
+    written = vault_write.write_verdict_entry(
+        filepath, status, narrative_line,
+        extra_frontmatter=extra_frontmatter, body_template=body_template,
+        state_value=state_value,
+    )
+    if not written:
+        print(f"   ОШИБКА записи: {filename}")
+        return
+
+    print(f"   {status} (maturity={maturity_score}, novelty={novelty_score}) - {name_en}")
+
+
 def analyze_and_save(projects):
     if not ANTHROPIC_API_KEY:
         print("ОШИБКА: ANTHROPIC_API_KEY не задан")
@@ -496,6 +590,7 @@ def analyze_and_save(projects):
     os.makedirs(ASSESSMENTS_PATH, exist_ok=True)
     assessed_urls = get_assessed_urls()
 
+    attempted = failed = 0
     for p in projects[:10]:
         title = p.get("title", "")
         desc = p.get("description", "")
@@ -505,79 +600,19 @@ def analyze_and_save(projects):
             print(f"   Пропускаем (URL уже в vault): {title[:40]}")
             continue
 
-        owner, repo = parse_github_owner_repo(url)
-        signal = fetch_repo_signal(owner, repo) if owner and repo else {
-            "readme": "", "manifest_name": "", "manifest_content": "", "root_files": [], "root_commit_sha": None,
-        }
-
-        prompt = build_prompt(title, desc, url, signal, patterns_list, assessments_list)
-
+        attempted += 1
+        before = set(os.listdir(ASSESSMENTS_PATH))
         try:
-            result = call_haiku_classification(prompt)
+            assess_project(title, desc, url, today, patterns, assessments, patterns_list, assessments_list)
         except Exception as e:
-            print(f"   Ошибка классификации {title}: {e}")
-            continue
+            failed += 1
+            print(f"   Ошибка оценки {title}: {type(e).__name__}: {e}")
+        remove_unpublishable(set(os.listdir(ASSESSMENTS_PATH)) - before)
 
-        novelty_score = result["novelty_score"]
-        maturity_score = result["maturity_score"]
-        state_value = result["state_value"]
-        cross_validation_confirmed = result["cross_validation_confirmed"]
-        novelty_checklist_passes = result["novelty_checklist_passes"]
-
-        verdict = compute_status(novelty_score, cross_validation_confirmed, novelty_checklist_passes)
-        if verdict is None:
-            print(f"   ШУМ (novelty={novelty_score}) - {result.get('name_en', title)[:40]} - пропускаем")
-            continue
-        status = apply_quarantine_gate(verdict)
-
-        name_en = result.get("name_en", title[:50])
-        safe_name = name_en.replace(" ", "_").replace("/", "-")[:50]
-        filename = f"{safe_name} {today}.md"
-        filepath = os.path.join(ASSESSMENTS_PATH, filename)
-
-        if os.path.exists(filepath):
-            print(f"   Пропускаем (файл существует): {filename}")
-            continue
-
-        connections_block = build_connections_block(result.get("connections", []), patterns, assessments)
-        confidence = confidence_label(status)
-
-        body_template = build_body_template(
-            name_en=name_en, today=today, url=url, confidence=confidence,
-            source_file=result.get("source_file", "").strip(),
-            source_location=result.get("source_location", "").strip(),
-            source_quote=result.get("source_quote", "").strip(),
-            what_changes=result["what_changes"], reasoning=result["reasoning"],
-            maturity_score=maturity_score, novelty_score=novelty_score,
-            cross_validation_answer=result["cross_validation_answer"],
-            cross_validation_confirmed=cross_validation_confirmed,
-            novelty_checklist_answer=result["novelty_checklist_answer"],
-            novelty_checklist_passes=novelty_checklist_passes,
-            if_right=result["if_right"], if_wrong=result["if_wrong"],
-            connections_block=connections_block,
-        )
-
-        extra_frontmatter = {
-            "maturity_score": maturity_score,
-            "novelty_score": novelty_score,
-            "assertion_vector": result.get("assertion_vector"),
-            "evidence_log": [],
-            "root_commit_sha": signal["root_commit_sha"],
-            "license_spdx_id": signal["license_spdx_id"],
-            "license_baseline_origin": "initial",
-        }
-        narrative_line = f"- {today} - {status}: первая оценка"
-
-        written = vault_write.write_verdict_entry(
-            filepath, status, narrative_line,
-            extra_frontmatter=extra_frontmatter, body_template=body_template,
-            state_value=state_value,
-        )
-        if not written:
-            print(f"   ОШИБКА записи: {filename}")
-            continue
-
-        print(f"   {status} (maturity={maturity_score}, novelty={novelty_score}) - {name_en}")
+    # One failure skips one project; when all fail there is nothing to publish
+    # and the run must not look successful.
+    if attempted and failed == attempted:
+        raise RuntimeError(f"ни один проект не оценён: {failed} из {attempted} завершились ошибкой")
 
 
 if __name__ == "__main__":
