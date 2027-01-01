@@ -13,6 +13,8 @@ evidence_log:
   event_type: state_transition
   state_value: Growing
   state_confidence: low
+- date: '2027-01-01'
+  event_type: ci_broken
 root_commit_sha: 5909a8bc46504619dc2aaf436f25ee0bfca01ecd
 license_spdx_id: MIT
 license_baseline_origin: initial

@@ -1,5 +1,5 @@
 ---
-status: VALIDATED_SHIFT
+status: ARCHIVED_DEAD
 maturity_score: 2
 novelty_score: 4
 state_value: Growing
@@ -23,6 +23,8 @@ verdict_history:
   verdict: CANDIDATE
 - date: '2026-11-03'
   verdict: VALIDATED_SHIFT
+- date: '2027-01-01'
+  verdict: ARCHIVED_DEAD
 ---
 # Agent-driven desktop development environment
 
@@ -66,6 +68,7 @@ Localix represents a novel architectural layer combining agent team routing, dec
 <!-- Свободная рефлексия: контекст, ощущение, аналогии. Читается Claude при следующей переоценке. -->
 
 ## История оценок
+- 2027-01-01 - ARCHIVED_DEAD: репозиторий архивирован (recheck_lifecycle)
 - 2026-11-03 - VALIDATED_SHIFT: карантин пройден (14+ дней), репозиторий активен - promote_candidates
 - 2026-10-20 - CANDIDATE: первая оценка
 

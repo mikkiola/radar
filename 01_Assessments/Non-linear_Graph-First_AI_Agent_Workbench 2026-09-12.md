@@ -13,6 +13,8 @@ evidence_log:
   event_type: state_transition
   state_value: Prototype
   state_confidence: low
+- date: '2027-01-01'
+  event_type: ci_broken
 root_commit_sha: 0d0a9f34ba50942099543145450b0c695e0369ce
 license_spdx_id: MPL-2.0
 license_baseline_origin: migration

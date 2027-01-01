@@ -16,6 +16,8 @@ evidence_log:
   state_confidence: low
 - date: '2026-11-01'
   event_type: ci_broken
+- date: '2027-01-01'
+  event_type: ci_restored
 root_commit_sha: 1607c564339e5064e0198f26b2b0c172fc731030
 license_spdx_id: MIT
 license_baseline_origin: initial

@@ -1,5 +1,5 @@
 ---
-status: VALIDATED_SHIFT
+status: ARCHIVED_DEAD
 maturity_score: 3
 novelty_score: 4
 state_value: Growing
@@ -37,6 +37,8 @@ verdict_history:
   verdict: VALIDATED_SHIFT
 - date: '2026-12-10'
   verdict: VALIDATED_SHIFT
+- date: '2027-01-01'
+  verdict: ARCHIVED_DEAD
 ---
 # AI Agent Authorization Middleware
 
@@ -80,6 +82,7 @@ Agent-Safe Pipeline introduces an architectural pattern that separates agent pro
 <!-- Свободная рефлексия: контекст, ощущение, аналогии. Читается Claude при следующей переоценке. -->
 
 ## История оценок
+- 2027-01-01 - ARCHIVED_DEAD: репозиторий архивирован (recheck_lifecycle)
 - 2026-12-10 - СДВИГ (подтверждается): 
 - 2026-10-15 - СДВИГ (подтверждается): 
 - 2026-08-29 - VALIDATED_SHIFT: карантин пройден (14+ дней), репозиторий активен - promote_candidates

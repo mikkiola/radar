@@ -16,6 +16,8 @@ evidence_log:
   state_confidence: low
 - date: '2026-10-01'
   event_type: ci_broken
+- date: '2027-01-01'
+  event_type: ci_restored
 root_commit_sha: 9b9641b5d851230be87fd782dbf5745fb074db24
 license_spdx_id: Apache-2.0
 license_baseline_origin: initial

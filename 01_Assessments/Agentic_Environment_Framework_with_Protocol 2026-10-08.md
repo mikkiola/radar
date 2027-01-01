@@ -18,6 +18,8 @@ evidence_log:
   event_type: state_transition
   state_value: invalid
   state_confidence: high
+- date: '2027-01-01'
+  event_type: ci_broken
 root_commit_sha: 816b0c4973821b4aa8f6fda70e4aed3ecc9d27c7
 license_spdx_id: Apache-2.0
 license_baseline_origin: initial

@@ -24,6 +24,8 @@ evidence_log:
   event_type: license_changed
   old: Apache-2.0
   new: NOASSERTION
+- date: '2027-01-01'
+  event_type: ci_restored
 root_commit_sha: 9f40c1e5800d4611be2d04a52b3102aac55ac907
 license_spdx_id: NOASSERTION
 license_baseline_origin: initial

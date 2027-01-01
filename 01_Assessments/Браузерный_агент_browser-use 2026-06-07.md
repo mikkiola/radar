@@ -42,6 +42,8 @@ evidence_log:
   event_type: state_transition
   state_value: Maintenance
   state_confidence: high
+- date: '2027-01-01'
+  event_type: ci_broken
 root_commit_sha: null
 license_spdx_id: MIT
 license_baseline_origin: migration

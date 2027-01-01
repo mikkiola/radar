@@ -14,8 +14,12 @@ evidence_log:
   event_type: state_transition
   state_value: Growing
   state_confidence: low
+- date: '2027-01-01'
+  event_type: license_changed
+  old: NOASSERTION
+  new: Apache-2.0
 root_commit_sha: 0be45ef1bd155fa14a576b5e5dac7886acbb8bef
-license_spdx_id: NOASSERTION
+license_spdx_id: Apache-2.0
 license_baseline_origin: initial
 verdict_history:
 - date: '2026-12-15'

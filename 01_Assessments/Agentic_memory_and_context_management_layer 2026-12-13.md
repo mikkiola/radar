@@ -14,6 +14,8 @@ evidence_log:
   event_type: state_transition
   state_value: Growing
   state_confidence: low
+- date: '2027-01-01'
+  event_type: ci_broken
 root_commit_sha: 8c624a7bd352e8ee9d053a926afc8e8ce9fe5708
 license_spdx_id: Apache-2.0
 license_baseline_origin: initial

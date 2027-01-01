@@ -19,6 +19,8 @@ evidence_log:
   event_type: ci_restored
 - date: '2026-12-02'
   event_type: ci_broken
+- date: '2027-01-01'
+  event_type: ci_restored
 root_commit_sha: 6ae359754ecbdc784e784b667c6bcc09a1488f3d
 license_spdx_id: Apache-2.0
 license_baseline_origin: initial
