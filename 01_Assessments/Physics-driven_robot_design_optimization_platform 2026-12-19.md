@@ -1,5 +1,5 @@
 ---
-status: CANDIDATE
+status: VALIDATED_SHIFT
 maturity_score: 2
 novelty_score: 4
 state_value: Prototype
@@ -19,6 +19,8 @@ license_baseline_origin: initial
 verdict_history:
 - date: '2026-12-19'
   verdict: CANDIDATE
+- date: '2027-01-02'
+  verdict: VALIDATED_SHIFT
 ---
 # Physics-driven robot design optimization platform
 
@@ -62,6 +64,7 @@ FrankenRobotics is an early-stage (M0, bootstrap) robot design and optimization 
 <!-- Свободная рефлексия: контекст, ощущение, аналогии. Читается Claude при следующей переоценке. -->
 
 ## История оценок
+- 2027-01-02 - VALIDATED_SHIFT: карантин пройден (14+ дней), репозиторий активен - promote_candidates
 - 2026-12-19 - CANDIDATE: первая оценка
 
 ## Связи
